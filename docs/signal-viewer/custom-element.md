@@ -39,18 +39,23 @@ connected element. Methods that load signal data return promises.
 - `setAxisRange()` and `getAxisRange()`;
 - axis, grid, hover, legend, and theme setter/getter pairs;
 - cursor setter/getter methods described in
-  [Overlays and cursors](overlays-and-cursors.md).
+  [Overlays and cursors](overlays-and-cursors.md);
+- `events` namespace for time-interval bands (`setEvents`, `selectEvent`,
+  `setKindStyles`, …) — see [Overlays and cursors](overlays-and-cursors.md).
 
 ## DOM events
 
 The element emits bubbling, composed `CustomEvent` values named
-`source-change`, `view-change`, `overlay-select`, and `cursor-change`. Event
-payloads are in `CustomEvent.detail` and match the Vue events. Source
-installation emits `source-change`, while `view-change` is reserved for user
-navigation and reset actions.
+`source-change`, `view-change`, `overlay-select`, `event-select`, and
+`cursor-change`. Event payloads are in `CustomEvent.detail` and match the Vue
+events. Source installation emits `source-change`, while `view-change` is
+reserved for user navigation and reset actions.
 
 ```ts
 viewer.addEventListener('overlay-select', (event) => {
   console.log(event.detail) // stable point ID or null
+})
+viewer.addEventListener('event-select', (event) => {
+  console.log(event.detail) // stable event ID or null
 })
 ```

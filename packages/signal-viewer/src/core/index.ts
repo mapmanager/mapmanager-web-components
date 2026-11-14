@@ -1,5 +1,7 @@
 export * from './engine'
 export * from './cursors'
+export * from './events'
+export * from './event-style'
 export * from './in-memory-source'
 export * from './range'
 export * from './style'

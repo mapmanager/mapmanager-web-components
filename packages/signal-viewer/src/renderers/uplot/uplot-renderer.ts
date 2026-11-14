@@ -4,6 +4,9 @@ import {
   cloneCursorState,
   cursorChange,
   defaultCursorState,
+  eventBounds,
+  hitTestEvent,
+  resolveEventDrawStyle,
   resolveTraceStyle,
   SIGNAL_VIEWER_THEMES,
   type LoadedSignalFrame,
@@ -15,6 +18,8 @@ import {
   type SignalCursorId,
   type SignalCursorState,
   type SignalDescription,
+  type SignalEvent,
+  type SignalEventsViewState,
   type SignalOverlayPoint,
   type SignalOverlays,
   type SignalSeriesResult,
@@ -44,6 +49,12 @@ export class UPlotSignalRenderer implements SignalRenderer {
   #description: SignalDescription | null = null
   #frame: LoadedSignalFrame | null = null
   #overlays: SignalOverlays = { scatterSeries: [] }
+  #eventsState: SignalEventsViewState = {
+    events: [],
+    selectedEventId: null,
+    visible: true,
+    kindStyles: {},
+  }
   #cursors = defaultCursorState()
   #axisSettings: Record<SignalYAxisId, SignalAxisRangeSetting> = { left: 'auto', right: 'auto' }
   #axisVisibility: Record<SignalAxisId, boolean> = { x: true, y: true }
@@ -115,6 +126,11 @@ export class UPlotSignalRenderer implements SignalRenderer {
 
   setOverlays(overlays: SignalOverlays): void {
     this.#overlays = cloneOverlays(overlays)
+    this.#plot?.redraw(false, false)
+  }
+
+  setEventsState(state: SignalEventsViewState): void {
+    this.#eventsState = cloneEventsState(state)
     this.#plot?.redraw(false, false)
   }
 
@@ -404,6 +420,7 @@ export class UPlotSignalRenderer implements SignalRenderer {
     ctx.rect(plot.bbox.left, plot.bbox.top, plot.bbox.width, plot.bbox.height)
     ctx.clip()
     this.#drawRegions(plot)
+    this.#drawEvents(plot)
     for (const result of frame.result.series) {
       const index = frame.description.series.findIndex(({ id }) => id === result.id)
       const descriptor = frame.description.series[index]
@@ -482,6 +499,36 @@ export class UPlotSignalRenderer implements SignalRenderer {
       const right = plot.valToPos(region.xStop, 'x', true)
       plot.ctx.fillStyle = region.color ?? 'rgba(148, 163, 184, 0.12)'
       plot.ctx.fillRect(left, plot.bbox.top, right - left, plot.bbox.height)
+    }
+  }
+
+  #drawEvents(plot: uPlot): void {
+    if (!this.#eventsState.visible) return
+    const { ctx } = plot
+    for (const event of this.#eventsState.events) {
+      const { xMin, xMax } = eventBounds(event)
+      const left = plot.valToPos(xMin, 'x', true)
+      const right = plot.valToPos(xMax, 'x', true)
+      const selected = event.id === this.#eventsState.selectedEventId
+      const style = resolveEventDrawStyle(
+        event,
+        selected,
+        this.#theme,
+        this.#eventsState.kindStyles,
+      )
+      const width = Math.max(1, right - left)
+      ctx.fillStyle = style.fill
+      ctx.fillRect(left, plot.bbox.top, width, plot.bbox.height)
+      if (style.stroke) {
+        ctx.strokeStyle = style.stroke
+        ctx.lineWidth = style.lineWidth * devicePixelRatio
+        ctx.strokeRect(
+          left + ctx.lineWidth / 2,
+          plot.bbox.top + ctx.lineWidth / 2,
+          Math.max(0, width - ctx.lineWidth),
+          Math.max(0, plot.bbox.height - ctx.lineWidth),
+        )
+      }
     }
   }
 
@@ -596,7 +643,24 @@ export class UPlotSignalRenderer implements SignalRenderer {
       const next = Math.hypot(point.left - left, point.top - top)
       if (next <= distance) { distance = next; closest = point }
     }
-    this.#callbacks.overlaySelect(closest?.id ?? null)
+    if (closest) {
+      this.#callbacks.overlaySelect(closest.id)
+      return
+    }
+    const eventHit = this.#hitEventAtClient(plot, left, top)
+    if (eventHit) {
+      this.#callbacks.eventSelect(eventHit.id)
+      return
+    }
+    this.#callbacks.overlaySelect(null)
+    this.#callbacks.eventSelect(null)
+  }
+
+  #hitEventAtClient(plot: uPlot, left: number, _top: number): SignalEvent | null {
+    if (!this.#eventsState.visible || this.#eventsState.events.length === 0) return null
+    const x = plot.posToVal(left, 'x')
+    if (!Number.isFinite(x)) return null
+    return hitTestEvent(this.#eventsState.events, x)
   }
 
   #beginPan(event: MouseEvent): boolean {
@@ -690,6 +754,19 @@ function cloneOverlays(overlays: SignalOverlays): SignalOverlays {
     })),
     ...(overlays.regions ? { regions: overlays.regions.map((region) => ({ ...region })) } : {}),
     ...(overlays.selectedPointId !== undefined ? { selectedPointId: overlays.selectedPointId } : {}),
+  }
+}
+
+function cloneEventsState(state: SignalEventsViewState): SignalEventsViewState {
+  const kindStyles: Record<string, { fill?: string; stroke?: string | null; lineWidth?: number }> = {}
+  for (const [kind, style] of Object.entries(state.kindStyles)) {
+    kindStyles[kind] = { ...style }
+  }
+  return {
+    events: state.events.map((event) => ({ ...event })),
+    selectedEventId: state.selectedEventId,
+    visible: state.visible,
+    kindStyles,
   }
 }
 

@@ -4,6 +4,7 @@ import 'uplot/dist/uPlot.min.css'
 
 import {
   InMemorySignalSource,
+  SignalEventOverlayApi,
   SignalViewerEngine,
   cloneCursorState,
   defaultCursorState,
@@ -39,6 +40,7 @@ const emit = defineEmits<{
   'source-change': [id: string]
   'view-change': [viewport: SignalViewport]
   'overlay-select': [id: string | null]
+  'event-select': [id: string | null]
   'cursor-change': [change: SignalCursorChange]
 }>()
 
@@ -69,6 +71,9 @@ let height = 300
 let overlays: SignalOverlays = { scatterSeries: [] }
 let cursors = defaultCursorState()
 let visibleTraceIds = new Set<string>()
+const events = new SignalEventOverlayApi((state) => {
+  renderer?.setEventsState(state)
+})
 
 function closeOptionsOutside(event: PointerEvent): void {
   const element = options.value
@@ -325,6 +330,7 @@ async function replaceSource(
     inMemorySource = nextInMemorySource
     overlays = nextOverlays
     cursors = defaultCursorState()
+    events.resetForSession()
     visibleTraceIds = new Set(engine.getVisibleSeries())
     traceControls.value = frame.description.series
     visibleControlIds.value = engine.getVisibleSeries()
@@ -368,11 +374,13 @@ async function reloadInMemory(): Promise<void> {
 function replaceRenderedSession(frame: LoadedSignalFrame): void {
   if (renderer?.replaceSession) {
     renderer.replaceSession(frame, overlays, cursors)
+    renderer.setEventsState(events.getViewState())
     return
   }
   renderer?.setDescription(frame.description)
   renderer?.setFrame(frame)
   renderer?.setOverlays(overlays)
+  renderer?.setEventsState(events.getViewState())
   renderer?.setCursors(cursors)
 }
 
@@ -403,6 +411,17 @@ function selectOverlay(id: string | null): void {
   overlays = { ...overlays, selectedPointId: id }
   renderer?.setOverlays(overlays)
   emit('overlay-select', id)
+}
+
+function selectEventFromClick(id: string | null): void {
+  if (id == null) {
+    if (events.selectedEventId == null) return
+    events.applyClickSelection(null)
+    emit('event-select', null)
+    return
+  }
+  events.applyClickSelection(id)
+  emit('event-select', id)
 }
 
 function toggleScatterFromPanel(id: string, event: Event): void {
@@ -504,6 +523,7 @@ onMounted(async () => {
   renderer = new UPlotSignalRenderer(element, {
     viewportChange: requestViewport,
     overlaySelect: selectOverlay,
+    eventSelect: selectEventFromClick,
     cursorChange: handleCursorChange,
     resetViewRequest: () => { void resetView() },
     traceVisibilityRequest: requestTraceVisibility,
@@ -511,6 +531,7 @@ onMounted(async () => {
   renderer.setTheme(activeTheme.value)
   renderer.resize(width, height)
   renderer.setOverlays(overlays)
+  renderer.setEventsState(events.getViewState())
   renderer.setCursors(cursors)
   resizeObserver = new ResizeObserver(([entry]) => {
     if (!entry) return
@@ -539,6 +560,7 @@ defineExpose({
   setLegendVisible, getLegendVisible,
   setTheme, getTheme,
   setCursor, setCursorVisible, setCursors, getCursor, getCursors,
+  events,
 })
 </script>
 

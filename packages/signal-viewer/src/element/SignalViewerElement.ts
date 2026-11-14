@@ -2,8 +2,8 @@ import { createApp, h, ref, type App, type ComponentPublicInstance } from 'vue'
 
 import type {
   InMemorySignalSourceOptions, SignalAxisId, SignalAxisRange, SignalAxisRangeSetting, SignalCursor,
-  SignalCursorChange, SignalCursorId, SignalCursorState, SignalOverlays, SignalSource,
-  SignalSourceInstallOptions,
+  SignalCursorChange, SignalCursorId, SignalCursorState, SignalEventsApi, SignalOverlays,
+  SignalSource, SignalSourceInstallOptions,
   SignalScatterSeries, SignalScatterSeriesUpdate, SignalTrace, SignalTraceUpdate,
   SignalViewport, SignalYAxisId,
   SignalViewerTheme,
@@ -44,6 +44,7 @@ interface WidgetApi {
   setCursors(cursors: readonly SignalCursor[]): void
   getCursor(id: SignalCursorId): SignalCursor
   getCursors(): SignalCursorState
+  events: SignalEventsApi
 }
 
 /** Framework-neutral custom-element host for the Vue signal viewer. */
@@ -66,6 +67,7 @@ export class SignalViewerElement extends HTMLElement {
         onSourceChange: (id: string) => this.#dispatch('source-change', id),
         onViewChange: (viewport: SignalViewport) => this.#dispatch('view-change', viewport),
         onOverlaySelect: (id: string | null) => this.#dispatch('overlay-select', id),
+        onEventSelect: (id: string | null) => this.#dispatch('event-select', id),
         onCursorChange: (change: SignalCursorChange) => this.#dispatch('cursor-change', change),
       }),
     })
@@ -216,6 +218,11 @@ export class SignalViewerElement extends HTMLElement {
 
   /** Return defensive copies of complete cursor state. */
   getCursors(): SignalCursorState { return this.#requireWidget().getCursors() }
+
+  /** Time-interval event overlay API (`setEvents` / `selectEvent` / kind styles). */
+  get events(): SignalEventsApi {
+    return this.#requireWidget().events
+  }
 
   #requireWidget(): ComponentPublicInstance & WidgetApi {
     if (!this.#widget.value) throw new Error('signal viewer is not connected')

@@ -18,6 +18,7 @@ recorded signals against time.
 - X zoom, X/Y zoom, panning, and full-view reset;
 - sparse point series and interval overlays;
 - selectable overlay points with stable IDs;
+- selectable time-interval event bands via `viewer.events` (`id`, `x0`, `x1`, `kind`);
 - A/B X cursors and C/D left-Y measurement cursors;
 - trace, overlay-series, axis, grid, hover, and legend visibility controls;
 - explicit Y-axis ranges and light/dark themes;

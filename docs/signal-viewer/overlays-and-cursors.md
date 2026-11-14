@@ -40,6 +40,45 @@ selection with tables or other viewers.
 `setScatterSeries()` replaces point series while preserving regions.
 `addScatterSeries()` and `updateScatterSeries()` provide stable-ID updates.
 
+## Time-interval events (`viewer.events`)
+
+Events are a **parallel** API for selectable full-height time bands
+`{ id, x0, x1, kind? }`. They are independent of scatter points and of
+non-selectable `regions`. The library does not define kind names; hosts pass
+opaque strings and optional kind→style maps.
+
+```ts
+viewer.events.setKindStyles({
+  user: { fill: 'rgba(34, 197, 94, 0.18)', stroke: 'rgba(34, 197, 94, 0.65)' },
+})
+viewer.events.setEvents([
+  { id: 'e1', x0: 1.0, x1: 1.5, kind: 'user' },
+  { id: 'e2', x0: 2.0, x1: 2.4, kind: 'detected' },
+])
+viewer.events.selectEvent('e1') // silent; does not emit
+viewer.events.setVisible(true)
+viewer.events.clearEvents()
+```
+
+| Method | Role |
+|---|---|
+| `setEvents` | Replace the overlay snapshot (fail-fast on bad/duplicate ids) |
+| `clearEvents` | Clear list + selection; keeps kind styles |
+| `selectEvent(id \| null)` | Programmatic highlight; **does not emit** |
+| `setVisible` | Show/hide all bands; retains selection while hidden |
+| `setKindStyles` / `getKindStyles` / `clearKindStyles` | Caller-owned kind→paint map |
+
+User clicks emit `event-select` (`string | null`). Programmatic `selectEvent`
+never emits (same idea as measurement cursors).
+
+**Click precedence:** scatter points first, then event bands, then empty.
+Point and event selection state are **independent**. An empty click clears
+both (events emit `null` only when selection actually changes).
+
+`setSource` / `setTraces` clear the event list and selection but keep kind
+styles. Hosts call `setEvents` again after load. No create/edit/delete UI in
+this API surface.
+
 ## Measurement cursors
 
 A/B are vertical cursors in calibrated X units. C/D are horizontal cursors in

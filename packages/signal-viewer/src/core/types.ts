@@ -164,6 +164,44 @@ export interface SignalOverlays {
   selectedPointId?: string | null
 }
 
+/**
+ * Time-interval overlay on the 1D plot (calibrated X).
+ *
+ * Host-owned display annotations. Not image ROIs and not scatter points.
+ */
+export interface SignalEvent {
+  id: string
+  x0: number
+  x1: number
+  /** Style / semantic key for hosts. Aligns with scatter point `kind`. */
+  kind?: string
+  color?: string
+  label?: string
+  metadata?: Readonly<Record<string, unknown>>
+}
+
+/** Host-provided paint for one event kind (partial; missing fields use defaults). */
+export interface SignalEventKindStyle {
+  fill?: string
+  stroke?: string | null
+  lineWidth?: number
+}
+
+/** Fully resolved canvas paint for one event band. */
+export interface SignalEventDrawStyle {
+  fill: string
+  stroke: string | null
+  lineWidth: number
+}
+
+/** Snapshot of event-overlay display state pushed to the renderer. */
+export interface SignalEventsViewState {
+  events: readonly SignalEvent[]
+  selectedEventId: string | null
+  visible: boolean
+  kindStyles: Readonly<Record<string, SignalEventKindStyle>>
+}
+
 /** Initial application-owned state installed atomically with a new source. */
 export interface SignalSourceInstallOptions {
   overlays?: SignalOverlays

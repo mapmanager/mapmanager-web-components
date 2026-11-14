@@ -6,6 +6,7 @@ import type {
   SignalCursorChange,
   SignalCursorState,
   SignalDescription,
+  SignalEventsViewState,
   SignalOverlays,
   SignalViewerTheme,
   SignalViewport,
@@ -16,6 +17,7 @@ import type {
 export interface SignalRendererCallbacks {
   viewportChange(viewport: SignalViewport): void
   overlaySelect(id: string | null): void
+  eventSelect(id: string | null): void
   cursorChange(change: SignalCursorChange): void
   resetViewRequest(): void
   traceVisibilityRequest(id: string, visible: boolean): void
@@ -37,6 +39,7 @@ export interface SignalRenderer {
   setDescription(description: SignalDescription): void
   setFrame(frame: LoadedSignalFrame, options?: SignalFrameOptions): void
   setOverlays(overlays: SignalOverlays): void
+  setEventsState(state: SignalEventsViewState): void
   setCursors(cursors: SignalCursorState): void
   setAxisRange(axis: SignalYAxisId, range: SignalAxisRangeSetting): void
   getAxisRange(axis: SignalYAxisId): SignalAxisRange | null

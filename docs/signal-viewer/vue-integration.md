@@ -34,10 +34,14 @@ function cursorsChanged(change: SignalCursorChange) {
     ref="viewer"
     @view-change="viewChanged"
     @overlay-select="console.log($event)"
+    @event-select="console.log($event)"
     @cursor-change="cursorsChanged"
   />
 </template>
 ```
+
+Use `viewer.events` for time-interval event bands (see
+[Overlays and cursors](overlays-and-cursors.md)).
 
 ## Events
 
@@ -45,10 +49,11 @@ function cursorsChanged(change: SignalCursorChange) {
 - `view-change`: emitted after a completed user zoom, pan, or reset, but not
   after source installation;
 - `overlay-select`: selected point ID, or `null` when selection clears;
+- `event-select`: selected event band ID, or `null` when selection clears;
 - `cursor-change`: the changed cursor, all cursor state, and A/B or C/D delta.
 
-Programmatic viewport, cursor, and visibility methods do not echo their
-corresponding user events. Await asynchronous source, trace, viewport, and
+Programmatic viewport, cursor, event-select, and visibility methods do not echo
+their corresponding user events. Await asynchronous source, trace, viewport, and
 trace-visibility methods before issuing work that depends on the new frame.
 
 The public methods are shared with the Custom Element and documented in the
