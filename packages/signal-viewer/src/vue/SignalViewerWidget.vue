@@ -57,6 +57,8 @@ const axisControls = ref<Record<SignalAxisId, boolean>>({ x: true, y: true })
 const gridControls = ref<Record<SignalAxisId, boolean>>({ x: true, y: true })
 const hoverControl = ref(true)
 const legendControl = ref(true)
+const eventsVisible = ref(true)
+const hasEventOverlays = ref(false)
 const activeTheme = ref<SignalViewerTheme>('dark')
 let engine = new SignalViewerEngine()
 let pendingEngine: SignalViewerEngine | null = null
@@ -73,6 +75,8 @@ let cursors = defaultCursorState()
 let visibleTraceIds = new Set<string>()
 const events = new SignalEventOverlayApi((state) => {
   renderer?.setEventsState(state)
+  eventsVisible.value = state.visible
+  hasEventOverlays.value = state.events.length > 0
 })
 
 function closeOptionsOutside(event: PointerEvent): void {
@@ -444,6 +448,10 @@ function toggleLegendFromPanel(event: Event): void {
   setLegendVisible(eventChecked(event))
 }
 
+function toggleEventsFromPanel(event: Event): void {
+  events.setVisible(eventChecked(event))
+}
+
 function requestTraceVisibility(id: string, visible: boolean): void {
   void setTraceVisible(id, visible).catch((reason) => {
     if (!isAbort(reason)) error.value = reason instanceof Error ? reason.message : String(reason)
@@ -595,6 +603,13 @@ defineExpose({
               @change="toggleScatterFromPanel(series.id, $event)"
             >
             {{ series.label ?? series.id }}
+          </label>
+        </fieldset>
+        <fieldset v-if="hasEventOverlays">
+          <legend>Events</legend>
+          <label>
+            <input type="checkbox" :checked="eventsVisible" @change="toggleEventsFromPanel($event)">
+            Event bands
           </label>
         </fieldset>
         <fieldset>

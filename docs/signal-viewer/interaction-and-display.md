@@ -40,3 +40,8 @@ without hiding the legend itself.
 Trace and scatter-series visibility can be changed from the options panel or
 through public methods. Stable IDs—not labels or display order—are the
 integration contract.
+
+When event overlays are present, the options panel also exposes an Events
+control that calls `viewer.events.setVisible()`. Programmatic
+`events.setVisible()` keeps the checkbox in sync. Kind filtering is not part
+of the panel; hosts filter before `setEvents` if needed.

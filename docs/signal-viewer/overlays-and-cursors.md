@@ -71,6 +71,9 @@ viewer.events.clearEvents()
 User clicks emit `event-select` (`string | null`). Programmatic `selectEvent`
 never emits (same idea as measurement cursors).
 
+Event bands draw **in front of** traces and **behind** scatter points and
+measurement cursors. Non-selectable `regions` still draw behind traces.
+
 **Click precedence:** scatter points first, then event bands, then empty.
 Point and event selection state are **independent**. An empty click clears
 both (events emit `null` only when selection actually changes).

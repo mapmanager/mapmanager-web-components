@@ -420,7 +420,6 @@ export class UPlotSignalRenderer implements SignalRenderer {
     ctx.rect(plot.bbox.left, plot.bbox.top, plot.bbox.width, plot.bbox.height)
     ctx.clip()
     this.#drawRegions(plot)
-    this.#drawEvents(plot)
     for (const result of frame.result.series) {
       const index = frame.description.series.findIndex(({ id }) => id === result.id)
       const descriptor = frame.description.series[index]
@@ -430,6 +429,7 @@ export class UPlotSignalRenderer implements SignalRenderer {
       if (result.kind === 'samples') this.#drawSamples(plot, frame, result, descriptor.yAxis ?? 'left', style)
       else this.#drawMinMax(plot, frame, result, descriptor.yAxis ?? 'left', style)
     }
+    this.#drawEvents(plot)
     this.#drawPoints(plot)
     this.#drawCursors(plot)
     ctx.restore()
