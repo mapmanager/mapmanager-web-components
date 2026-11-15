@@ -31,6 +31,9 @@ Pending changes remain under `Unreleased` until a release is created.
 
 ### Fixed
 
+- Tuned `@mapmanager/signal-viewer` left Y-axis size (`LEFT_AXIS_SIZE_PX`, 64)
+  so the plot data area’s left edge aligns empirically with image-viewer’s fixed
+  left gutter when stacked in CloudScope-Web. Right axis size unchanged.
 - Fixed slow initial rendering of small, single-resolution OME-Zarr kymographs by materializing eligible planes and serving them to Viv as larger in-memory tiles.
 - Fixed narrow kymographs rendering beyond the Y-axis zero boundary because artificial pyramid levels were uniformly scaled to incorrect image bounds.
 - Removed the separate old-camera and post-load overlay updates that produced empty, axes-only, or overlay-only intermediate frames while switching image sources.

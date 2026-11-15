@@ -288,7 +288,7 @@ export class UPlotSignalRenderer implements SignalRenderer {
       scales: { x: { time: false }, left: { auto: false }, right: { auto: false } },
       axes: [
         axisOptions('x', axisLabel(description.xLabel, description.xUnit), this.#axisVisibility.x, this.#gridVisibility.x, 28, theme),
-        axisOptions('left', axisLabel(description.yAxes.left.label, description.yAxes.left.unit), this.#axisVisibility.y, this.#gridVisibility.y, 65, theme),
+        axisOptions('left', axisLabel(description.yAxes.left.label, description.yAxes.left.unit), this.#axisVisibility.y, this.#gridVisibility.y, LEFT_AXIS_SIZE_PX, theme),
         ...(description.yAxes.right
           ? [{
               ...axisOptions('right', axisLabel(description.yAxes.right.label, description.yAxes.right.unit), this.#axisVisibility.y, false, 65, theme),
@@ -829,6 +829,13 @@ function sampleX(frame: LoadedSignalFrame, sample: number): number {
 }
 
 function axisLabel(label: string, unit: string): string { return unit ? `${label} (${unit})` : label }
+
+/**
+ * Empirical left inset so the plot X-area aligns with image-viewer
+ * `margins.left` (64) when stacked in CloudScope-Web. Not a layout API;
+ * tune after visual check if host chrome shifts the shared edge.
+ */
+const LEFT_AXIS_SIZE_PX = 44  // 64
 
 function axisOptions(
   scale: string,
