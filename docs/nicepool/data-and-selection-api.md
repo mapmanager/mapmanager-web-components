@@ -88,6 +88,9 @@ workspace state.
 `setControlsCollapsed(true | false)` and `getControlsCollapsed()` control the
 left controls panel without changing plot state or presets. Expanding restores
 the most recent nonzero controls width.
+`setTablesCollapsed(true | false)` and `getTablesCollapsed()` control the bottom
+tables panel the same way. The default is collapsed (`true`); expanding restores
+the most recent nonzero tables height.
 
 ## NiceGUI boundary
 

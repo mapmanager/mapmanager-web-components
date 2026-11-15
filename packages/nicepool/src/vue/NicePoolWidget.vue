@@ -11,11 +11,12 @@ import ColumnSelectionTable from './ColumnSelectionTable.vue'
 import NicePoolTable from './NicePoolTable.vue'
 import './widget.css'
 
-const props = withDefaults(defineProps<{ dataset?: DatasetInput; presetStorageKey?: string; theme?: NicePoolTheme; showPresetEditing?: boolean; controlsCollapsed?: boolean }>(), {
+const props = withDefaults(defineProps<{ dataset?: DatasetInput; presetStorageKey?: string; theme?: NicePoolTheme; showPresetEditing?: boolean; controlsCollapsed?: boolean; tablesCollapsed?: boolean }>(), {
   presetStorageKey: '',
   theme: 'dark',
   showPresetEditing: true,
   controlsCollapsed: false,
+  tablesCollapsed: true,
 })
 const emit = defineEmits<{
   'selection-change': [selection: NicePoolSelection]
@@ -39,9 +40,11 @@ const defaultControlsWidth = 520
 const maximumControlsWidth = 720
 const controlsWidth = ref(props.controlsCollapsed ? 0 : defaultControlsWidth)
 const expandedControlsWidth = ref(defaultControlsWidth)
-const plotHeight = ref(620)
-const minimumPlotHeight = 80
-const maximumPlotHeight = 1400
+const defaultTablesHeight = 220
+const minimumTablesHeight = 80
+const maximumTablesHeight = 900
+const tablesHeight = ref(props.tablesCollapsed ? 0 : defaultTablesHeight)
+const expandedTablesHeight = ref(defaultTablesHeight)
 const widgetStatus = ref('')
 const activeTableTab = ref<'data' | 'aggregate' | 'selection' | 'summary'>('data')
 let stopPointerResize: (() => void) | null = null
@@ -97,16 +100,34 @@ function getControlsCollapsed(): boolean {
   return controlsWidth.value === 0
 }
 
+function setTablesHeight(height: number): void {
+  const next = Math.min(maximumTablesHeight, Math.max(0, height))
+  tablesHeight.value = next
+  if (next > 0) expandedTablesHeight.value = Math.max(minimumTablesHeight, next)
+}
+
+function setTablesCollapsed(collapsed: boolean): void {
+  if (collapsed) {
+    if (tablesHeight.value > 0) expandedTablesHeight.value = tablesHeight.value
+    tablesHeight.value = 0
+  } else if (tablesHeight.value === 0) {
+    tablesHeight.value = expandedTablesHeight.value
+  }
+}
+
+function getTablesCollapsed(): boolean {
+  return tablesHeight.value === 0
+}
+
 function startResize(axis: 'horizontal' | 'vertical', event: PointerEvent): void {
   event.preventDefault()
   stopPointerResize?.()
   const startPosition = axis === 'vertical' ? event.clientX : event.clientY
-  const startValue = axis === 'vertical' ? controlsWidth.value : plotHeight.value
+  const startValue = axis === 'vertical' ? controlsWidth.value : tablesHeight.value
   const onMove = (moveEvent: PointerEvent): void => {
     const position = axis === 'vertical' ? moveEvent.clientX : moveEvent.clientY
-    const next = startValue + position - startPosition
-    if (axis === 'vertical') setControlsWidth(next)
-    else plotHeight.value = Math.min(maximumPlotHeight, Math.max(minimumPlotHeight, next))
+    if (axis === 'vertical') setControlsWidth(startValue + position - startPosition)
+    else setTablesHeight(startValue - (position - startPosition))
   }
   const stop = (): void => {
     window.removeEventListener('pointermove', onMove)
@@ -130,7 +151,7 @@ function resizeWithKeyboard(axis: 'horizontal' | 'vertical', event: KeyboardEven
   }
   if (axis === 'horizontal' && ['ArrowUp', 'ArrowDown'].includes(event.key)) {
     event.preventDefault()
-    plotHeight.value = Math.min(maximumPlotHeight, Math.max(minimumPlotHeight, plotHeight.value + (event.key === 'ArrowDown' ? step : -step)))
+    setTablesHeight(tablesHeight.value + (event.key === 'ArrowUp' ? step : -step))
   }
 }
 
@@ -407,11 +428,12 @@ function displaySummaryValue(value: unknown): string {
   return typeof value === 'object' ? JSON.stringify(value) : String(value)
 }
 
-defineExpose({ setData, initializeData, replaceData, setState, getState, setNicePoolPresets, getNicePoolPresets, applyNicePoolPreset, setShowPresetEditing, getShowPresetEditing, setControlsCollapsed, getControlsCollapsed, setSelection, setPrimarySelection, clearSelection, getSelection, getPlotSummary, setTheme, getTheme })
+defineExpose({ setData, initializeData, replaceData, setState, getState, setNicePoolPresets, getNicePoolPresets, applyNicePoolPreset, setShowPresetEditing, getShowPresetEditing, setControlsCollapsed, getControlsCollapsed, setTablesCollapsed, getTablesCollapsed, setSelection, setPrimarySelection, clearSelection, getSelection, getPlotSummary, setTheme, getTheme })
 watch(() => props.dataset, (dataset) => { if (dataset) setData(dataset) }, { immediate: true })
 watch(() => props.theme, (theme) => setTheme(theme))
 watch(() => props.showPresetEditing, (visible) => setShowPresetEditing(visible))
 watch(() => props.controlsCollapsed, (collapsed) => setControlsCollapsed(collapsed))
+watch(() => props.tablesCollapsed, (collapsed) => setTablesCollapsed(collapsed))
 onMounted(() => window.addEventListener('keydown', handleGlobalKeydown))
 onBeforeUnmount(() => {
   stopPointerResize?.()
@@ -421,7 +443,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="nicepool-shell" :class="`nicepool-theme-${activeTheme}`" :style="{ '--nicepool-controls-width': `${controlsWidth}px`, '--nicepool-plot-height': `${plotHeight}px` }">
+  <section class="nicepool-shell" :class="`nicepool-theme-${activeTheme}`" :style="{ '--nicepool-controls-width': `${controlsWidth}px`, '--nicepool-tables-height': `${tablesHeight}px` }">
     <aside v-if="state && plotState" class="nicepool-controls" :class="{ 'nicepool-controls-collapsed': controlsWidth === 0 }">
       <div class="nicepool-control-row">
         <label>Layout<select :value="state.layout" @change="setLayout(($event.target as HTMLSelectElement).value as PlotLayout)">
@@ -498,8 +520,8 @@ onBeforeUnmount(() => {
         <p v-if="error" class="nicepool-error">{{ error }}</p>
       </main>
       <main v-else class="nicepool-main"><p class="nicepool-empty">Set a dataset to begin.</p></main>
-      <div class="nicepool-splitter nicepool-splitter-horizontal" role="separator" aria-label="Resize plots" aria-orientation="horizontal" tabindex="0" @pointerdown="startResize('horizontal', $event)" @keydown="resizeWithKeyboard('horizontal', $event)" />
-      <section v-if="activeSummary" class="nicepool-summary-panel" aria-label="Tables">
+      <div class="nicepool-splitter nicepool-splitter-horizontal" role="separator" aria-label="Resize tables" aria-orientation="horizontal" tabindex="0" @pointerdown="startResize('horizontal', $event)" @keydown="resizeWithKeyboard('horizontal', $event)" />
+      <section v-if="activeSummary" class="nicepool-summary-panel" :class="{ 'nicepool-tables-collapsed': tablesHeight === 0 }" aria-label="Tables">
         <div class="nicepool-summary-content">
           <div class="nicepool-table-tabs" role="tablist" aria-label="NicePool tables">
             <button type="button" role="tab" :aria-selected="activeTableTab === 'data'" :class="{ 'nicepool-table-tab-active': activeTableTab === 'data' }" @click="activeTableTab = 'data'">Data</button>

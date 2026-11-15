@@ -61,6 +61,7 @@ render already has the intended appearance:
 pool = NicePoolWidget(
     theme="dark",
     controls_collapsed=True,
+    tables_collapsed=True,
     preset_editing_visible=True,
 )
 ```

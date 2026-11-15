@@ -31,9 +31,10 @@ They are represented by `showLegend`, `legendPosition`,
 `showPlotlyToolbar`, `showAxes`, `showHorizontalGrid`, and
 `showVerticalGrid`. The default legend position is `bottom`.
 
-Light/dark theme, splitter positions, and the open/closed Display options panel
-are workspace presentation settings rather than analytical plot state. They do
-not enter presets or summaries. The default theme is dark.
+Light/dark theme, splitter positions, controls/tables collapsed state, and the
+open/closed Display options panel are workspace presentation settings rather
+than analytical plot state. They do not enter presets or summaries. The default
+theme is dark. The bottom tables panel defaults to collapsed.
 
 ## Workspace presets
 

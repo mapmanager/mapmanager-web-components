@@ -38,6 +38,8 @@ interface NicePoolDomElement extends HTMLElement {
   getShowPresetEditing(): boolean
   setControlsCollapsed(collapsed: boolean): void
   getControlsCollapsed(): boolean
+  setTablesCollapsed(collapsed: boolean): void
+  getTablesCollapsed(): boolean
   setSelection(selection: NicePoolSelection): void
   setPrimarySelection(rowId: string | number | null): void
   clearSelection(): void
@@ -83,6 +85,7 @@ const pool = document.createElement('nice-pool') as NicePoolDomElement
 const initialTheme = parameters.get('theme')
 if (initialTheme === 'dark' || initialTheme === 'light') pool.setTheme(initialTheme)
 pool.setControlsCollapsed(parameters.get('controlsCollapsed') === 'true')
+pool.setTablesCollapsed(parameters.get('tablesCollapsed') !== 'false')
 pool.setShowPresetEditing(parameters.get('presetEditingVisible') !== 'false')
 host.append(pool)
 
@@ -137,6 +140,8 @@ new window.QWebChannel(window.qt.webChannelTransport, (channel) => {
       case 'getPresetEditingVisible': return pool.getShowPresetEditing()
       case 'setControlsCollapsed': return pool.setControlsCollapsed(command.payload as boolean)
       case 'getControlsCollapsed': return pool.getControlsCollapsed()
+      case 'setTablesCollapsed': return pool.setTablesCollapsed(command.payload as boolean)
+      case 'getTablesCollapsed': return pool.getTablesCollapsed()
       case 'setSelection': return pool.setSelection(command.payload as NicePoolSelection)
       case 'setPrimarySelection': return pool.setPrimarySelection(command.payload as string | number | null)
       case 'clearSelection': return pool.clearSelection()

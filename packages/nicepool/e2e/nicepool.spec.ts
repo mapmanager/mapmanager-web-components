@@ -74,6 +74,30 @@ test('collapses and restores controls through the public element API', async ({ 
   await expect.poll(() => controls.evaluate((element) => element.getBoundingClientRect().width)).toBe(520)
 })
 
+test('defaults tables collapsed and restores them through the public element API', async ({ page }) => {
+  await page.goto('/element-demo.html')
+  const pool = page.locator('nice-pool')
+  const tables = pool.getByLabel('Tables')
+
+  await expect.poll(() => pool.evaluate((element) =>
+    (element as HTMLElement & { getTablesCollapsed(): boolean }).getTablesCollapsed(),
+  )).toBe(true)
+  await expect.poll(() => tables.evaluate((element) => element.getBoundingClientRect().height)).toBe(0)
+
+  await pool.evaluate((element) => {
+    (element as HTMLElement & { setTablesCollapsed(collapsed: boolean): void }).setTablesCollapsed(false)
+  })
+  await expect.poll(() => tables.evaluate((element) => element.getBoundingClientRect().height)).toBe(220)
+  await expect.poll(() => pool.evaluate((element) =>
+    (element as HTMLElement & { getTablesCollapsed(): boolean }).getTablesCollapsed(),
+  )).toBe(false)
+
+  await pool.evaluate((element) => {
+    (element as HTMLElement & { setTablesCollapsed(collapsed: boolean): void }).setTablesCollapsed(true)
+  })
+  await expect.poll(() => tables.evaluate((element) => element.getBoundingClientRect().height)).toBe(0)
+})
+
 test('replaceData keeps plot state and emits only the replacement lifecycle event', async ({ page }) => {
   await page.goto('/element-demo.html')
   const pool = page.locator('nice-pool')
@@ -186,6 +210,7 @@ test('organizes controls and labels summary dimensions from plot state', async (
     const nicePool = element as HTMLElement & {
       getState(): { layout: string; plots: Array<Record<string, unknown>> }
       setState(state: unknown): void
+      setTablesCollapsed(collapsed: boolean): void
     }
     const state = nicePool.getState()
     state.plots[0] = {
@@ -196,8 +221,7 @@ test('organizes controls and labels summary dimensions from plot state', async (
       yColumn: 'amplitude',
     }
     nicePool.setState(state)
-    const details = element.shadowRoot!.querySelector('.nicepool-summary-panel') as HTMLDetailsElement
-    details.open = true
+    nicePool.setTablesCollapsed(false)
     const summaryTab = [...element.shadowRoot!.querySelectorAll<HTMLButtonElement>('[role="tab"]')]
       .find((button) => button.textContent?.includes('summary'))!
     summaryTab.click()

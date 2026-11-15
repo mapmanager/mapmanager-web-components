@@ -157,6 +157,7 @@ pool.set_presets(presets)
 pool.apply_preset(name)
 pool.set_theme("dark")
 pool.set_controls_collapsed(True)
+pool.set_tables_collapsed(True)
 pool.set_preset_editing_visible(False)
 ```
 

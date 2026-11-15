@@ -13,7 +13,7 @@ snapshots and relays user intent. Plotly payloads are decoded only in the
 Plotly adapter. Browser persistence belongs to the standalone Vue host rather
 than the core, so embedded clients may provide their own storage.
 
-Theme, splitter positions, and control typography are presentation settings,
+Theme, splitter positions, controls/tables collapsed state, and control typography are presentation settings,
 not plot state. Theme reaches Plotly only through its adapter. The widget
 exposes `--nicepool-control-font-size` for consistent control
 sizing. Dragging the vertical divider changes control width; dragging the

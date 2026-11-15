@@ -38,6 +38,7 @@ class NicePoolWidget(QWidget):
         *,
         theme: str = "dark",
         controls_collapsed: bool = False,
+        tables_collapsed: bool = True,
         preset_editing_visible: bool = True,
     ) -> None:
         """Create a NicePool host with display options applied before first render.
@@ -46,6 +47,7 @@ class NicePoolWidget(QWidget):
             parent: Optional parent widget.
             theme: Initial ``dark`` or ``light`` theme.
             controls_collapsed: Whether the controls panel starts collapsed.
+            tables_collapsed: Whether the bottom tables panel starts collapsed.
             preset_editing_visible: Whether preset editing starts visible.
 
         Raises:
@@ -94,6 +96,9 @@ class NicePoolWidget(QWidget):
         query.addQueryItem("theme", theme)
         query.addQueryItem(
             "controlsCollapsed", "true" if controls_collapsed else "false"
+        )
+        query.addQueryItem(
+            "tablesCollapsed", "true" if tables_collapsed else "false"
         )
         query.addQueryItem(
             "presetEditingVisible",
@@ -346,6 +351,10 @@ class NicePoolWidget(QWidget):
         """Set the controls-panel collapsed state."""
         self._send("setControlsCollapsed", bool(collapsed))
 
+    def set_tables_collapsed(self, collapsed: bool) -> None:
+        """Set the bottom tables-panel collapsed state."""
+        self._send("setTablesCollapsed", bool(collapsed))
+
     def set_preset_editing_visible(self, visible: bool) -> None:
         """Show or hide the preset editing controls."""
         self._send("setPresetEditingVisible", bool(visible))
@@ -373,6 +382,10 @@ class NicePoolWidget(QWidget):
     def get_controls_collapsed(self, callback: ResultCallback) -> None:
         """Asynchronously pass the controls-panel state to ``callback``."""
         self._send("getControlsCollapsed", callback=callback)
+
+    def get_tables_collapsed(self, callback: ResultCallback) -> None:
+        """Asynchronously pass the tables-panel state to ``callback``."""
+        self._send("getTablesCollapsed", callback=callback)
 
     def get_preset_editing_visible(self, callback: ResultCallback) -> None:
         """Asynchronously pass preset editing visibility to ``callback``."""

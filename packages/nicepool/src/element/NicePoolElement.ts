@@ -18,6 +18,8 @@ interface WidgetApi {
   getShowPresetEditing(): boolean
   setControlsCollapsed(collapsed: boolean): void
   getControlsCollapsed(): boolean
+  setTablesCollapsed(collapsed: boolean): void
+  getTablesCollapsed(): boolean
   setSelection(selection: NicePoolSelection): void
   setPrimarySelection(rowId: RowId | null): void
   clearSelection(): void
@@ -36,6 +38,7 @@ export class NicePoolElement extends HTMLElement {
   #pendingPresets: readonly NicePoolPreset[] | null = null
   #showPresetEditing = true
   #controlsCollapsed = false
+  #tablesCollapsed = true
   #theme: NicePoolTheme = 'dark'
 
   connectedCallback(): void {
@@ -51,6 +54,7 @@ export class NicePoolElement extends HTMLElement {
         ref: this.#widget,
         showPresetEditing: this.#showPresetEditing,
         controlsCollapsed: this.#controlsCollapsed,
+        tablesCollapsed: this.#tablesCollapsed,
         theme: this.#theme,
         onSelectionChange: (selection: NicePoolSelection) => {
           this.dispatchEvent(new CustomEvent('nicepool-selection-change', {
@@ -174,6 +178,11 @@ export class NicePoolElement extends HTMLElement {
     this.#widget.value?.setControlsCollapsed(collapsed)
   }
   getControlsCollapsed(): boolean { return this.#widget.value?.getControlsCollapsed() ?? this.#controlsCollapsed }
+  setTablesCollapsed(collapsed: boolean): void {
+    this.#tablesCollapsed = collapsed
+    this.#widget.value?.setTablesCollapsed(collapsed)
+  }
+  getTablesCollapsed(): boolean { return this.#widget.value?.getTablesCollapsed() ?? this.#tablesCollapsed }
   setTheme(theme: NicePoolTheme): void {
     this.#theme = theme
     this.#widget.value?.setTheme(theme)

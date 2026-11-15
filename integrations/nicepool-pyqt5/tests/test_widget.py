@@ -64,6 +64,7 @@ def test_webengine_bridge_round_trip_and_no_selection_echo(qtbot) -> None:
           return {
             theme: pool?.getTheme(),
             controlsCollapsed: pool?.getControlsCollapsed(),
+            tablesCollapsed: pool?.getTablesCollapsed(),
             presetEditingVisible: pool?.getShowPresetEditing(),
             presetVisible: Boolean(root?.querySelector('.nicepool-preset-bar select')),
           };
@@ -76,6 +77,7 @@ def test_webengine_bridge_round_trip_and_no_selection_echo(qtbot) -> None:
         {
             "theme": "light",
             "controlsCollapsed": True,
+            "tablesCollapsed": True,
             "presetEditingVisible": False,
             "presetVisible": True,
         }

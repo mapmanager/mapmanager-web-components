@@ -3,7 +3,7 @@
 :host, .nicepool-shell { font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
 .nicepool-theme-dark { --np-text: #e5e7eb; --np-muted: #9ca3af; --np-shell: #111827; --np-controls: #1f2937; --np-plot: #111827; --np-border: #4b5563; --np-input: #111827; --np-input-border: #6b7280; --np-divider: #374151; --np-grip: #9ca3af; --np-hover: #1e3a5f; --np-active: #60a5fa; --np-error-text: #fecaca; --np-error-bg: #7f1d1d; }
 .nicepool-theme-light { --np-text: #172033; --np-muted: #64748b; --np-shell: #f8fafc; --np-controls: #eef2f7; --np-plot: #ffffff; --np-border: #cbd5e1; --np-input: #ffffff; --np-input-border: #94a3b8; --np-divider: #dbe3ed; --np-grip: #64748b; --np-hover: #bfdbfe; --np-active: #2563eb; --np-error-text: #991b1b; --np-error-bg: #fee2e2; }
-.nicepool-shell { --nicepool-control-font-size: 11px; --nicepool-controls-width: 290px; --nicepool-plot-height: 620px; display: grid; grid-template-columns: var(--nicepool-controls-width) 7px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 24px; width: 100%; height: 100%; min-height: 480px; box-sizing: border-box; color: var(--np-text); background: var(--np-shell); border: 1px solid var(--np-border); border-radius: 10px; overflow: hidden; color-scheme: dark; }
+.nicepool-shell { --nicepool-control-font-size: 11px; --nicepool-controls-width: 290px; --nicepool-tables-height: 0px; display: grid; grid-template-columns: var(--nicepool-controls-width) 7px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 24px; width: 100%; height: 100%; min-height: 480px; box-sizing: border-box; color: var(--np-text); background: var(--np-shell); border: 1px solid var(--np-border); border-radius: 10px; overflow: hidden; color-scheme: dark; }
 .nicepool-theme-light { color-scheme: light; }
 .nicepool-controls { display: flex; flex-direction: column; gap: 6px; min-width: 0; min-height: 0; height: 100%; box-sizing: border-box; padding: 8px; background: var(--np-controls); overflow: auto; font-size: var(--nicepool-control-font-size); }
 .nicepool-controls-collapsed { padding: 0; overflow: hidden; }
@@ -30,7 +30,7 @@
 .nicepool-preset-bar { display: flex; align-items: center; min-height: 40px; box-sizing: border-box; padding: 7px 10px; border-bottom: 1px solid var(--np-border); background: var(--np-controls); font-size: var(--nicepool-control-font-size); }
 .nicepool-preset-bar label { display: grid; grid-template-columns: auto minmax(160px, 280px); align-items: center; gap: 8px; }
 .nicepool-preset-bar select { min-width: 0; min-height: 24px; box-sizing: border-box; border: 1px solid var(--np-input-border); border-radius: 4px; background: var(--np-input); padding: 2px 4px; color: inherit; font: inherit; }
-.nicepool-main { flex: 1 1 var(--nicepool-plot-height); width: 100%; min-width: 0; min-height: 0; position: relative; background: var(--np-plot); }
+.nicepool-main { flex: 1 1 auto; width: 100%; min-width: 0; min-height: 0; position: relative; background: var(--np-plot); }
 .nicepool-grid { display: grid; gap: 4px; background: var(--np-border); }
 .nicepool-layout-1x1 { grid-template-columns: 1fr; grid-template-rows: 1fr; }
 .nicepool-layout-1x2 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr; }
@@ -55,7 +55,8 @@
 .nicepool-splitter-vertical::after { inset: 35% 2px; }
 .nicepool-splitter-horizontal { width: 100%; height: 7px; cursor: row-resize; }
 .nicepool-splitter-horizontal::after { inset: 2px 40%; }
-.nicepool-summary-panel { display: grid; flex: 1 1 220px; grid-template-rows: minmax(0, 1fr); min-width: 0; min-height: 100px; overflow: hidden; background: var(--np-controls); border-top: 1px solid var(--np-border); color: var(--np-text); font-size: var(--nicepool-control-font-size); }
+.nicepool-summary-panel { display: grid; flex: 0 0 var(--nicepool-tables-height); grid-template-rows: minmax(0, 1fr); width: 100%; height: var(--nicepool-tables-height); min-width: 0; min-height: 0; overflow: hidden; background: var(--np-controls); border-top: 1px solid var(--np-border); color: var(--np-text); font-size: var(--nicepool-control-font-size); }
+.nicepool-tables-collapsed { border-top: 0; }
 .nicepool-summary-content { display: grid; grid-template-rows: auto minmax(0, 1fr); min-width: 0; min-height: 0; box-sizing: border-box; overflow: hidden; padding: 6px 8px 8px; }
 .nicepool-table-tabs { display: flex; gap: 4px; margin-bottom: 6px; border-bottom: 1px solid var(--np-border); }
 .nicepool-table-tabs button, .nicepool-table-pagination button { min-height: 24px; border: 1px solid var(--np-input-border); border-radius: 4px 4px 0 0; padding: 2px 7px; background: var(--np-input); color: inherit; font: inherit; }
