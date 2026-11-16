@@ -3,8 +3,8 @@ import { SIGNAL_VIEWER_THEMES } from './theme'
 
 /** Default paint for unselected event bands (CSS pixels for lineWidth). */
 export const DEFAULT_EVENT_BASE_STYLE: Readonly<SignalEventDrawStyle> = {
-  fill: 'rgba(148, 163, 184, 0.14)',
-  stroke: 'rgba(148, 163, 184, 0.45)',
+  fill: 'rgba(148, 163, 184, 0.0)',
+  stroke: 'rgba(186, 198, 214, 0.7)',
   lineWidth: 1,
 }
 
