@@ -295,7 +295,7 @@ describe('plot preparation and summaries', () => {
       name: 'Selected',
       showlegend: false,
       meta: { nicepoolSelectionOverlay: true },
-      marker: { color: '#f97316' },
+      marker: { color: '#eab308' },
     })
     expect(specification.traces.at(-2)).toMatchObject({ name: 'mean ± sem' })
     expect(specification.traces.at(-2)).toMatchObject({

@@ -150,7 +150,9 @@ async function setViewport(viewport: SignalViewport): Promise<void> {
 /** Replace all sparse point and interval overlays. */
 function setOverlays(next: SignalOverlays): void {
   validateScatterSeries(next.scatterSeries)
-  overlays = cloneOverlays(next)
+  // Preserve per-series ``visible`` when the caller omits it (hosts often
+  // rebuild point lists without re-sending checkbox state).
+  overlays = mergeScatterVisibility(overlays, cloneOverlays(next))
   scatterControls.value = overlays.scatterSeries
   renderer?.setOverlays(overlays)
 }
@@ -312,7 +314,7 @@ async function replaceSource(
 ): Promise<void> {
   validateScatterSeries(options.overlays?.scatterSeries ?? [])
   const nextOverlays: SignalOverlays = options.overlays
-    ? cloneOverlays(options.overlays)
+    ? mergeScatterVisibility(overlays, cloneOverlays(options.overlays))
     : { scatterSeries: [] }
   const generation = ++sourceReplacement
   pendingEngine?.abort()
@@ -521,6 +523,26 @@ function validateScatterSeries(series: readonly SignalScatterSeries[]): void {
   }
 }
 
+/**
+ * Keep prior scatter ``visible`` flags by series id when ``next`` omits them.
+ *
+ * @param previous - Overlays already installed in the widget
+ * @param next - Incoming overlays (already cloned)
+ */
+function mergeScatterVisibility(previous: SignalOverlays, next: SignalOverlays): SignalOverlays {
+  if (!previous.scatterSeries.length) return next
+  const prior = new Map(previous.scatterSeries.map((series) => [series.id, series.visible]))
+  return {
+    ...next,
+    scatterSeries: next.scatterSeries.map((series) => {
+      if (series.visible !== undefined) return series
+      if (!prior.has(series.id)) return series
+      const visible = prior.get(series.id)
+      return visible === undefined ? series : { ...series, visible }
+    }),
+  }
+}
+
 onMounted(async () => {
   document.addEventListener('pointerdown', closeOptionsOutside)
   await nextTick()
@@ -536,7 +558,15 @@ onMounted(async () => {
     resetViewRequest: () => { void resetView() },
     traceVisibilityRequest: requestTraceVisibility,
   })
+  // Apply control state that may have been set via the public API before the
+  // renderer existed (template-ref watchers often run before this async mount).
   renderer.setTheme(activeTheme.value)
+  renderer.setLegendVisible(legendControl.value)
+  renderer.setHoverVisible(hoverControl.value)
+  renderer.setGridVisible('x', gridControls.value.x)
+  renderer.setGridVisible('y', gridControls.value.y)
+  renderer.setAxisVisible('x', axisControls.value.x)
+  renderer.setAxisVisible('y', axisControls.value.y)
   renderer.resize(width, height)
   renderer.setOverlays(overlays)
   renderer.setEventsState(events.getViewState())

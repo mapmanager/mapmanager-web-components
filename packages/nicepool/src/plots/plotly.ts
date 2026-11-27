@@ -12,6 +12,9 @@ export interface PlotlySpecification {
 /** Plotly renderer used for raw scatter and swarm point traces. */
 export type PointTraceType = 'scatter' | 'scattergl'
 
+/** Marker fill for selected points (user and programmatic selection). */
+const SELECTION_MARKER_COLOR = '#eab308'
+
 function groupedPoints(points: readonly PreparedPoint[]): readonly [string, readonly PreparedPoint[]][] {
   const groups = new Map<string, PreparedPoint[]>()
   for (const point of points) {
@@ -45,7 +48,7 @@ function pointTrace(
     customdata: points.map(({ rowId }) => [rowId]),
     selectedpoints: selectedPointIndices(points, selection),
     marker: { size: pointSize },
-    selected: { marker: { size: pointSize + 4, color: '#f97316' } },
+    selected: { marker: { size: pointSize + 4, color: SELECTION_MARKER_COLOR } },
     unselected: { marker: { opacity: selection.selectedRowIds.length ? 0.28 : 0.9 } },
     ...(showHover
       ? { hovertemplate: 'row=%{customdata[0]}<br>x=%{x}<br>y=%{y}<extra>%{fullData.name}</extra>' }
@@ -68,7 +71,7 @@ function selectedPointOverlay(
     name: 'Selected',
     x: selectedPoints.map(({ x }) => x),
     y: selectedPoints.map(({ y }) => y),
-    marker: { size: pointSize + 4, color: '#f97316' },
+    marker: { size: pointSize + 4, color: SELECTION_MARKER_COLOR },
     meta: { nicepoolSelectionOverlay: true },
     showlegend: false,
     hoverinfo: 'skip',
