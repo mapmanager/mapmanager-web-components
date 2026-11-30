@@ -462,7 +462,7 @@ onBeforeUnmount(() => {
         </select></label>
       </div>
       <fieldset v-if="filterColumns.length"><legend>Filters</legend>
-        <label v-for="column in filterColumns" :key="column">{{ column }}<select :value="String(plotState.preFilters[column] ?? '')" @change="updateFilter(column, ($event.target as HTMLSelectElement).value)">
+        <label v-for="column in filterColumns" :key="column">{{ columnLabel(column) }}<select :value="String(plotState.preFilters[column] ?? '')" @change="updateFilter(column, ($event.target as HTMLSelectElement).value)">
           <option value="">All</option><option v-for="value in engine.dataset.uniqueValues(column)" :key="String(value)" :value="String(value)">{{ value }}</option>
         </select></label>
       </fieldset>
