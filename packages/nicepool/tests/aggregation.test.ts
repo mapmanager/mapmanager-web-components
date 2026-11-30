@@ -72,6 +72,9 @@ describe('plot-specific aggregation', () => {
     ['max', [3, 8]],
     ['cv', [Math.SQRT2 / 2]],
     ['count', [2, 1]],
+    ['first', [1, 8]],
+    ['second', [3]],
+    ['last', [3, 8]],
   ] as const)('plots the selected %s aggregate column', (statistic, expected) => {
     const engine = new NicePoolEngine()
     engine.setData(input)

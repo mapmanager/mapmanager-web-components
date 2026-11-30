@@ -1,6 +1,6 @@
 import type { PlotSummary } from './types'
 
-const AGGREGATE_COLUMNS = ['count', 'min', 'max', 'mean', 'median', 'std', 'sem', 'cv'] as const
+const AGGREGATE_COLUMNS = ['count', 'first', 'second', 'last', 'min', 'max', 'mean', 'median', 'std', 'sem', 'cv'] as const
 
 function cell(value: unknown): string {
   if (value === null || value === undefined) return ''
@@ -45,7 +45,7 @@ export function formatPlotSummaryToTsv(
   }
 
   const aggregateColumns = summary.plotType === 'box' || summary.plotType === 'violin'
-    ? ['count', 'min', 'q1', 'median', 'q3', 'max', 'iqr', 'mean', 'std', 'sem', 'cv'] as const
+    ? ['count', 'first', 'second', 'last', 'min', 'q1', 'median', 'q3', 'max', 'iqr', 'mean', 'std', 'sem', 'cv'] as const
     : AGGREGATE_COLUMNS
   if (lines.length) lines.push('')
   lines.push('=== Summary table ===', row([...dimensionHeaders, ...aggregateColumns]))

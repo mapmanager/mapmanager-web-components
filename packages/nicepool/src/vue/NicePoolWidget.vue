@@ -466,7 +466,7 @@ onBeforeUnmount(() => {
           <option value="source">Source rows</option><option value="aggregate">Aggregated groups</option>
         </select></label>
         <label :class="{ 'nicepool-control-disabled': plotState.dataLevel !== 'aggregate' }">Aggregate value<select :value="plotState.aggregateStatistic" :disabled="plotState.dataLevel !== 'aggregate'" @change="updatePlotState({ aggregateStatistic: ($event.target as HTMLSelectElement).value as AggregateStatistic })">
-          <option value="mean">Mean</option><option value="median">Median</option><option value="std">SD</option><option value="sem">SE</option><option value="min">Min</option><option value="max">Max</option><option value="cv">CV</option><option value="count">Count</option>
+          <option value="mean">Mean</option><option value="median">Median</option><option value="std">SD</option><option value="sem">SE</option><option value="min">Min</option><option value="max">Max</option><option value="cv">CV</option><option value="count">Count</option><option value="first">First</option><option value="second">Second</option><option value="last">Last</option>
         </select></label>
       </div>
       <div class="nicepool-selector-pair">
@@ -544,9 +544,9 @@ onBeforeUnmount(() => {
             <table><tbody><tr v-for="(value, key) in activeSummary.parameters" :key="key"><th>{{ key }}</th><td>{{ displaySummaryValue(value) }}</td></tr></tbody></table>
             <h3>Summary</h3>
             <table aria-label="Summary">
-              <thead><tr><th v-if="summaryGroupColumn">{{ summaryGroupLabel }}</th><th v-if="summaryColorColumn">{{ summaryColorLabel }}</th><th>Count</th><th>Min</th><th v-if="showsQuartiles">Q1</th><th>Median</th><th v-if="showsQuartiles">Q3</th><th>Max</th><th v-if="showsQuartiles">IQR</th><th>Mean</th><th>SD</th><th>SE</th><th>CV</th></tr></thead>
+              <thead><tr><th v-if="summaryGroupColumn">{{ summaryGroupLabel }}</th><th v-if="summaryColorColumn">{{ summaryColorLabel }}</th><th>Count</th><th>First</th><th>Second</th><th>Last</th><th>Min</th><th v-if="showsQuartiles">Q1</th><th>Median</th><th v-if="showsQuartiles">Q3</th><th>Max</th><th v-if="showsQuartiles">IQR</th><th>Mean</th><th>SD</th><th>SE</th><th>CV</th></tr></thead>
               <tbody><tr v-for="(row, index) in activeSummary.aggregateRows" :key="index">
-                <td v-if="summaryGroupColumn">{{ row.groupValue ?? '' }}</td><td v-if="summaryColorColumn">{{ row.colorValue ?? '' }}</td><td>{{ row.statistics.count }}</td><td>{{ displayStatistic(row.statistics.min) }}</td><td v-if="showsQuartiles">{{ displayStatistic(row.statistics.q1 ?? null) }}</td><td>{{ displayStatistic(row.statistics.median) }}</td><td v-if="showsQuartiles">{{ displayStatistic(row.statistics.q3 ?? null) }}</td><td>{{ displayStatistic(row.statistics.max) }}</td><td v-if="showsQuartiles">{{ displayStatistic(row.statistics.iqr ?? null) }}</td><td>{{ displayStatistic(row.statistics.mean) }}</td><td>{{ displayStatistic(row.statistics.std) }}</td><td>{{ displayStatistic(row.statistics.sem) }}</td><td>{{ displayStatistic(row.statistics.cv) }}</td>
+                <td v-if="summaryGroupColumn">{{ row.groupValue ?? '' }}</td><td v-if="summaryColorColumn">{{ row.colorValue ?? '' }}</td><td>{{ row.statistics.count }}</td><td>{{ displayStatistic(row.statistics.first) }}</td><td>{{ displayStatistic(row.statistics.second) }}</td><td>{{ displayStatistic(row.statistics.last) }}</td><td>{{ displayStatistic(row.statistics.min) }}</td><td v-if="showsQuartiles">{{ displayStatistic(row.statistics.q1 ?? null) }}</td><td>{{ displayStatistic(row.statistics.median) }}</td><td v-if="showsQuartiles">{{ displayStatistic(row.statistics.q3 ?? null) }}</td><td>{{ displayStatistic(row.statistics.max) }}</td><td v-if="showsQuartiles">{{ displayStatistic(row.statistics.iqr ?? null) }}</td><td>{{ displayStatistic(row.statistics.mean) }}</td><td>{{ displayStatistic(row.statistics.std) }}</td><td>{{ displayStatistic(row.statistics.sem) }}</td><td>{{ displayStatistic(row.statistics.cv) }}</td>
               </tr></tbody>
             </table>
             <template v-if="activeSummary.bins">

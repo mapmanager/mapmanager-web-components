@@ -148,8 +148,8 @@ export function validatePlotState(dataset: DatasetStore, state: PlotState): Plot
   }
   if (!['scatter', 'swarm', 'box', 'violin', 'histogram', 'cumulativeHistogram'].includes(candidate.plotType)) throw new StateValidationError(`Unsupported plot type ${JSON.stringify(candidate.plotType)}`)
   if (!['source', 'aggregate'].includes(candidate.dataLevel)) throw new StateValidationError('dataLevel must be source or aggregate')
-  if (!['mean', 'median', 'std', 'sem', 'min', 'max', 'cv', 'count'].includes(candidate.aggregateStatistic)) {
-    throw new StateValidationError('aggregateStatistic must be mean, median, std, sem, min, max, cv, or count')
+  if (!['mean', 'median', 'std', 'sem', 'min', 'max', 'cv', 'count', 'first', 'second', 'last'].includes(candidate.aggregateStatistic)) {
+    throw new StateValidationError('aggregateStatistic must be mean, median, std, sem, min, max, cv, count, first, second, or last')
   }
   if (candidate.dataLevel === 'aggregate' && !dataset.aggregation) throw new StateValidationError('Dataset does not define aggregation')
   if (candidate.dataLevel === 'aggregate' && !['scatter', 'swarm', 'box', 'violin'].includes(candidate.plotType)) {

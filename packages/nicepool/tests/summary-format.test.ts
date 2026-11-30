@@ -19,7 +19,7 @@ describe('plot summary export', () => {
     expect(report).toContain('=== Plot state ===')
     expect(report).toContain('=== Summary table ===')
     expect(report).toContain('condition\tcohort\tcount')
-    expect(report).toContain('count\tmin\tmax\tmean\tmedian\tstd\tsem\tcv')
+    expect(report).toContain('count\tfirst\tsecond\tlast\tmin\tmax\tmean\tmedian\tstd\tsem\tcv')
     expect(report).toContain('=== Raw data ===')
     for (const represented of summary.representedRows) expect(report).toContain(String(represented.rowId))
 
