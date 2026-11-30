@@ -31,6 +31,22 @@ function categoryKey(row: RepresentedDataRow): string {
 }
 
 /**
+ * Display label for a represented row id.
+ * Aggregate ids look like `aggregate:stem:"file-stem"`; expose the stem value only.
+ */
+export function displayRepresentedRowId(rowId: string): string {
+  if (!rowId.startsWith('aggregate:')) return rowId
+  const separator = rowId.indexOf(':', 'aggregate:'.length)
+  if (separator < 0) return rowId
+  const encoded = rowId.slice(separator + 1)
+  try {
+    return String(JSON.parse(encoded))
+  } catch {
+    return encoded
+  }
+}
+
+/**
  * Build the Raw Data table for the summary panel and TSV copy.
  *
  * Swarm/box/violin use one column block per x-axis category (spreadsheet-oriented).
@@ -41,21 +57,22 @@ export function formatRepresentedDataTable(
   options: RepresentedDataTableOptions = {},
 ): RepresentedDataTable {
   const yLabel = options.yLabel ?? 'y'
+  const groupColumn = summary.parameters.groupColumn
+  const groupLabel = options.groupLabel ?? groupColumn ?? 'group'
   const colorColumn = summary.parameters.colorColumn
   const colorLabel = options.colorLabel ?? colorColumn ?? 'color'
   const includeColor = colorColumn !== null
 
   if (!CATEGORICAL_PLOT_TYPES.has(summary.plotType)) {
-    const groupColumn = summary.parameters.groupColumn
     const headers = [
       'row_id',
       options.xLabel ?? 'x',
       yLabel,
-      ...(groupColumn ? [options.groupLabel ?? groupColumn] : []),
+      ...(groupColumn ? [groupLabel] : []),
       ...(includeColor ? [colorLabel] : []),
     ]
     const rows = summary.representedRows.map((represented) => [
-      represented.rowId,
+      displayRepresentedRowId(represented.rowId),
       represented.x,
       represented.y,
       ...(groupColumn ? [represented.groupValue ?? ''] : []),
@@ -77,10 +94,11 @@ export function formatRepresentedDataTable(
     }
   }
 
+  // One block per category: row_id, group label, y label [, color]. Headers repeat across blocks.
   const headers: string[] = []
-  for (const category of categories) {
-    headers.push(`${category}_row_id`, `${category}_${yLabel}`)
-    if (includeColor) headers.push(`${category}_${colorLabel}`)
+  for (let index = 0; index < categories.length; index += 1) {
+    headers.push('row_id', groupLabel, yLabel)
+    if (includeColor) headers.push(colorLabel)
   }
 
   const maxLength = categories.reduce((longest, category) => Math.max(longest, byCategory.get(category)!.length), 0)
@@ -90,11 +108,11 @@ export function formatRepresentedDataTable(
     for (const category of categories) {
       const point = byCategory.get(category)![index]
       if (!point) {
-        cells.push('', '')
+        cells.push('', '', '')
         if (includeColor) cells.push('')
         continue
       }
-      cells.push(point.rowId, point.y)
+      cells.push(displayRepresentedRowId(point.rowId), category, point.y)
       if (includeColor) cells.push(point.colorValue ?? '')
     }
     rows.push(cells)

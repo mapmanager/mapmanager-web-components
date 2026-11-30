@@ -2,7 +2,11 @@ export * from './core'
 export { prepareDistribution, prepareHistogram, preparePlotData, prepareScatter, prepareSwarm } from './plots/prepare'
 export { buildPlotlySpecification, rowIdsFromPlotlyEvent } from './plots/plotly'
 export { summarizePlot } from './plots/summary'
-export { formatPlotSummaryToTsv, formatRepresentedDataTable } from './plots/summary-format'
+export {
+  displayRepresentedRowId,
+  formatPlotSummaryToTsv,
+  formatRepresentedDataTable,
+} from './plots/summary-format'
 export { describeEmptyPlot } from './plots/diagnostics'
 export * from './plots/types'
 export { default as NicePoolWidget } from './vue/NicePoolWidget.vue'

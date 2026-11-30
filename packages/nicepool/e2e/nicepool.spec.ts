@@ -232,9 +232,9 @@ test('organizes controls and labels summary dimensions from plot state', async (
   const rawDataTable = summaryPanel.getByRole('table', { name: 'Raw Data', exact: true })
   await expect(summaryTable.getByRole('columnheader', { name: 'condition', exact: true })).toHaveCount(1)
   await expect(summaryPanel.getByRole('columnheader', { name: 'Color', exact: true })).toHaveCount(0)
-  await expect(rawDataTable.getByRole('columnheader', { name: 'control_row_id', exact: true })).toHaveCount(1)
-  await expect(rawDataTable.getByRole('columnheader', { name: 'control_amplitude', exact: true })).toHaveCount(1)
-  await expect(rawDataTable.getByRole('columnheader', { name: 'condition', exact: true })).toHaveCount(0)
+  await expect(rawDataTable.getByRole('columnheader', { name: 'row_id', exact: true })).toHaveCount(3)
+  await expect(rawDataTable.getByRole('columnheader', { name: 'condition', exact: true })).toHaveCount(3)
+  await expect(rawDataTable.getByRole('columnheader', { name: 'amplitude', exact: true })).toHaveCount(3)
 })
 
 test('publishes complete preset collections for user saves, overwrites, and deletes', async ({ page }) => {

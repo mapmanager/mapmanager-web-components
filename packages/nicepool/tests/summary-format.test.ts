@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest'
 
 import { DatasetStore, defaultPlotState } from '../src/core'
 import { prepareScatter, prepareSwarm } from '../src/plots/prepare'
-import { formatPlotSummaryToTsv, formatRepresentedDataTable } from '../src/plots/summary-format'
+import {
+  displayRepresentedRowId,
+  formatPlotSummaryToTsv,
+  formatRepresentedDataTable,
+} from '../src/plots/summary-format'
 import { summarizePlot } from '../src/plots/summary'
 import { edgeDataset } from './fixtures'
 
@@ -21,8 +25,10 @@ describe('plot summary export', () => {
     expect(report).toContain('condition\tcohort\tcount')
     expect(report).toContain('count\tfirst\tsecond\tlast\tmin\tmax\tmean\tmedian\tstd\tsem\tcv')
     expect(report).toContain('=== Raw data ===')
-    expect(report).toContain('control_row_id\tcontrol_y\tcontrol_cohort\ttreated_row_id\ttreated_y\ttreated_cohort')
-    for (const represented of summary.representedRows) expect(report).toContain(String(represented.rowId))
+    expect(report).toContain('row_id\tcondition\ty\tcohort\trow_id\tcondition\ty\tcohort')
+    for (const represented of summary.representedRows) {
+      expect(report).toContain(displayRepresentedRowId(String(represented.rowId)))
+    }
 
     const aggregateOnly = formatPlotSummaryToTsv(summary, { includeParameters: false, includeRepresentedRows: false })
     expect(aggregateOnly).not.toContain('=== Plot state ===')
@@ -33,7 +39,7 @@ describe('plot summary export', () => {
       xLabel: 'Condition', yLabel: 'Response', groupLabel: 'Condition', colorLabel: 'Cohort',
     })
     expect(labeled).toContain('Condition\tCohort\tcount')
-    expect(labeled).toContain('control_row_id\tcontrol_Response\tcontrol_Cohort\ttreated_row_id\ttreated_Response\ttreated_Cohort')
+    expect(labeled).toContain('row_id\tCondition\tResponse\tCohort\trow_id\tCondition\tResponse\tCohort')
   })
 
   it('omits color sub-columns when color is inactive', () => {
@@ -43,8 +49,7 @@ describe('plot summary export', () => {
 
     expect(report).toContain('condition\tcount')
     expect(report).not.toContain('\tcolor\t')
-    expect(report).toContain('control_row_id\tcontrol_y\ttreated_row_id\ttreated_y')
-    expect(report).not.toContain('control_cohort')
+    expect(report).toContain('row_id\tcondition\ty\trow_id\tcondition\ty')
   })
 
   it('pads shorter category blocks and preserves prepare order', () => {
@@ -52,10 +57,38 @@ describe('plot summary export', () => {
     const state = { ...defaultPlotState(dataset), plotType: 'swarm' as const, yColumn: 'y', groupColumn: 'condition' }
     const table = formatRepresentedDataTable(summarizePlot(prepareSwarm(dataset, state)))
 
-    expect(table.headers).toEqual(['control_row_id', 'control_y', 'treated_row_id', 'treated_y'])
+    expect(table.headers).toEqual(['row_id', 'condition', 'y', 'row_id', 'condition', 'y'])
     expect(table.rows).toEqual([
-      ['a', 1, 'c', 5],
-      ['b', 3, 'e', 9],
+      ['a', 'control', 1, 'c', 'treated', 5],
+      ['b', 'control', 3, 'e', 'treated', 9],
+    ])
+  })
+
+  it('exposes aggregate stem values without runtime id bookkeeping', () => {
+    expect(displayRepresentedRowId('aggregate:stem:"sub-CG380_ses-Recordings"')).toBe('sub-CG380_ses-Recordings')
+    expect(displayRepresentedRowId('a')).toBe('a')
+
+    const table = formatRepresentedDataTable({
+      plotType: 'swarm',
+      parameters: {
+        ...defaultPlotState(new DatasetStore(edgeDataset)),
+        plotType: 'swarm',
+        groupColumn: 'condition',
+        yColumn: 'y',
+      },
+      aggregateRows: [],
+      representedRows: [
+        { rowId: 'aggregate:stem:"file-one"', x: 'Ch-', y: 1.2, groupValue: 'Ch-', colorValue: null },
+        { rowId: 'aggregate:stem:"file-two"', x: 'Ch+', y: 3.4, groupValue: 'Ch+', colorValue: null },
+      ],
+    }, { groupLabel: 'Cell Type', yLabel: 'Width (s) (mean)' })
+
+    expect(table.headers).toEqual([
+      'row_id', 'Cell Type', 'Width (s) (mean)',
+      'row_id', 'Cell Type', 'Width (s) (mean)',
+    ])
+    expect(table.rows).toEqual([
+      ['file-one', 'Ch-', 1.2, 'file-two', 'Ch+', 3.4],
     ])
   })
 

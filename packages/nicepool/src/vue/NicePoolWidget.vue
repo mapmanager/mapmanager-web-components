@@ -566,7 +566,7 @@ onBeforeUnmount(() => {
             </template>
             <h3>Raw Data</h3>
             <table v-if="rawDataTable" aria-label="Raw Data">
-              <thead><tr><th v-for="header in rawDataTable.headers" :key="header">{{ header }}</th></tr></thead>
+              <thead><tr><th v-for="(header, headerIndex) in rawDataTable.headers" :key="headerIndex">{{ header }}</th></tr></thead>
               <tbody><tr v-for="(rawRow, rowIndex) in rawDataTable.rows" :key="rowIndex"><td v-for="(value, cellIndex) in rawRow" :key="cellIndex">{{ typeof value === 'number' ? displayStatistic(value) : displaySummaryValue(value) }}</td></tr></tbody>
             </table>
           </div>
