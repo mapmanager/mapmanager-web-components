@@ -5,7 +5,7 @@ import { createNicePoolPresets, validateNicePoolPreset, validateNicePoolPresets,
 import type { AggregateStatistic, ColumnSchema, DataLevel, DatasetInput, NicePoolPreset, NicePoolPresetDefinition, NicePoolSelection, NicePoolState, NicePoolTheme, NicePoolValue, PlotLayout, PlotState, RowId } from '../core/types'
 import type { PreparedPlot, PlotSummary } from '../plots/types'
 import { describeEmptyPlot } from '../plots/diagnostics'
-import { formatPlotSummaryToTsv } from '../plots/summary-format'
+import { formatPlotSummaryToTsv, formatRepresentedDataTable } from '../plots/summary-format'
 import PlotlyView from './PlotlyView.vue'
 import ColumnSelectionTable from './ColumnSelectionTable.vue'
 import NicePoolTable from './NicePoolTable.vue'
@@ -171,6 +171,14 @@ const summaryXLabel = computed(() => {
   return activePrepared.value?.data.axisLabels.x ?? 'X'
 })
 const summaryYLabel = computed(() => activePrepared.value?.data.axisLabels.y ?? 'Y')
+const rawDataTable = computed(() => activeSummary.value
+  ? formatRepresentedDataTable(activeSummary.value, {
+      xLabel: summaryXLabel.value,
+      yLabel: summaryYLabel.value,
+      groupLabel: summaryGroupLabel.value,
+      colorLabel: summaryColorLabel.value,
+    })
+  : null)
 const visibleIndexes = computed(() => state.value ? Array.from({ length: visiblePlotCount(state.value.layout) }, (_, index) => index) : [])
 function columnSchemas(names: readonly string[]): readonly ColumnSchema[] {
   return names.map((name) => engine.dataset.columnSchema(name))
@@ -557,9 +565,9 @@ onBeforeUnmount(() => {
               </table>
             </template>
             <h3>Raw Data</h3>
-            <table aria-label="Raw Data">
-              <thead><tr><th>Row ID</th><th>{{ summaryXLabel }}</th><th>{{ summaryYLabel }}</th><th v-if="summaryGroupColumn">{{ summaryGroupLabel }}</th><th v-if="summaryColorColumn">{{ summaryColorLabel }}</th></tr></thead>
-              <tbody><tr v-for="row in activeSummary.representedRows" :key="row.rowId"><td>{{ row.rowId }}</td><td>{{ displaySummaryValue(row.x) }}</td><td>{{ displayStatistic(row.y) }}</td><td v-if="summaryGroupColumn">{{ row.groupValue ?? '' }}</td><td v-if="summaryColorColumn">{{ row.colorValue ?? '' }}</td></tr></tbody>
+            <table v-if="rawDataTable" aria-label="Raw Data">
+              <thead><tr><th v-for="header in rawDataTable.headers" :key="header">{{ header }}</th></tr></thead>
+              <tbody><tr v-for="(rawRow, rowIndex) in rawDataTable.rows" :key="rowIndex"><td v-for="(value, cellIndex) in rawRow" :key="cellIndex">{{ typeof value === 'number' ? displayStatistic(value) : displaySummaryValue(value) }}</td></tr></tbody>
             </table>
           </div>
           </div>
