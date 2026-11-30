@@ -2,7 +2,7 @@ import { DatasetStore, filteredRowIndices, finiteNumber } from './dataset'
 import { descriptiveStatistics } from './statistics'
 import { DatasetValidationError, type AggregateStatistic, type ColumnSchema, type NicePoolRow, type NicePoolValue, type PlotState, type RowId } from './types'
 
-const STATISTICS = ['count', 'first', 'second', 'last', 'min', 'max', 'mean', 'median', 'std', 'sem', 'cv'] as const
+const STATISTICS = ['count', 'min', 'max', 'mean', 'median', 'std', 'sem', 'cv', 'first', 'second', 'last'] as const
 
 /** Immutable derived dataset and source membership for one plot's current Y measurement. */
 export interface AggregateTable {

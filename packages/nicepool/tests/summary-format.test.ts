@@ -23,9 +23,12 @@ describe('plot summary export', () => {
     expect(report).toContain('=== Plot state ===')
     expect(report).toContain('=== Summary table ===')
     expect(report).toContain('condition\tcohort\tcount')
-    expect(report).toContain('count\tfirst\tsecond\tlast\tmin\tmax\tmean\tmedian\tstd\tsem\tcv')
+    expect(report).toContain('count\tmin\tmax\tmean\tmedian\tstd\tsem\tcv\tfirst\tsecond\tlast')
     expect(report).toContain('=== Raw data ===')
-    expect(report).toContain('row_id\tcondition\ty\tcohort\trow_id\tcondition\ty\tcohort')
+    // group×color clusters: control/one, control/two, treated/one (treated/two has null y)
+    expect(report).toContain(
+      'row_id\tcondition\tcohort\ty\t\trow_id\tcondition\tcohort\ty\t\trow_id\tcondition\tcohort\ty',
+    )
     for (const represented of summary.representedRows) {
       expect(report).toContain(displayRepresentedRowId(String(represented.rowId)))
     }
@@ -39,17 +42,19 @@ describe('plot summary export', () => {
       xLabel: 'Condition', yLabel: 'Response', groupLabel: 'Condition', colorLabel: 'Cohort',
     })
     expect(labeled).toContain('Condition\tCohort\tcount')
-    expect(labeled).toContain('row_id\tCondition\tResponse\tCohort\trow_id\tCondition\tResponse\tCohort')
+    expect(labeled).toContain(
+      'row_id\tCondition\tCohort\tResponse\t\trow_id\tCondition\tCohort\tResponse\t\trow_id\tCondition\tCohort\tResponse',
+    )
   })
 
-  it('omits color sub-columns when color is inactive', () => {
+  it('omits color columns when color is inactive', () => {
     const dataset = new DatasetStore(edgeDataset)
     const state = { ...defaultPlotState(dataset), plotType: 'swarm' as const, yColumn: 'y', groupColumn: 'condition' }
     const report = formatPlotSummaryToTsv(summarizePlot(prepareSwarm(dataset, state)))
 
     expect(report).toContain('condition\tcount')
     expect(report).not.toContain('\tcolor\t')
-    expect(report).toContain('row_id\tcondition\ty\trow_id\tcondition\ty')
+    expect(report).toContain('row_id\tcondition\ty\t\trow_id\tcondition\ty')
   })
 
   it('pads shorter category blocks and preserves prepare order', () => {
@@ -57,10 +62,36 @@ describe('plot summary export', () => {
     const state = { ...defaultPlotState(dataset), plotType: 'swarm' as const, yColumn: 'y', groupColumn: 'condition' }
     const table = formatRepresentedDataTable(summarizePlot(prepareSwarm(dataset, state)))
 
-    expect(table.headers).toEqual(['row_id', 'condition', 'y', 'row_id', 'condition', 'y'])
+    expect(table.headers).toEqual(['row_id', 'condition', 'y', '', 'row_id', 'condition', 'y'])
     expect(table.rows).toEqual([
-      ['a', 'control', 1, 'c', 'treated', 5],
-      ['b', 'control', 3, 'e', 'treated', 9],
+      ['a', 'control', 1, '', 'c', 'treated', 5],
+      ['b', 'control', 3, '', 'e', 'treated', 9],
+    ])
+  })
+
+  it('creates one column block per group×color cluster', () => {
+    const dataset = new DatasetStore(edgeDataset)
+    const state = {
+      ...defaultPlotState(dataset),
+      plotType: 'swarm' as const,
+      yColumn: 'y',
+      groupColumn: 'condition',
+      colorColumn: 'cohort',
+    }
+    const table = formatRepresentedDataTable(summarizePlot(prepareSwarm(dataset, state)), {
+      groupLabel: 'Condition',
+      colorLabel: 'Cohort',
+      yLabel: 'Response',
+    })
+
+    expect(table.headers).toEqual([
+      'row_id', 'Condition', 'Cohort', 'Response', '',
+      'row_id', 'Condition', 'Cohort', 'Response', '',
+      'row_id', 'Condition', 'Cohort', 'Response',
+    ])
+    expect(table.rows).toEqual([
+      ['a', 'control', 'one', 1, '', 'b', 'control', 'two', 3, '', 'c', 'treated', 'one', 5],
+      ['', '', '', '', '', '', '', '', '', '', 'e', 'treated', 'one', 9],
     ])
   })
 
@@ -84,11 +115,11 @@ describe('plot summary export', () => {
     }, { groupLabel: 'Cell Type', yLabel: 'Width (s) (mean)' })
 
     expect(table.headers).toEqual([
-      'row_id', 'Cell Type', 'Width (s) (mean)',
+      'row_id', 'Cell Type', 'Width (s) (mean)', '',
       'row_id', 'Cell Type', 'Width (s) (mean)',
     ])
     expect(table.rows).toEqual([
-      ['file-one', 'Ch-', 1.2, 'file-two', 'Ch+', 3.4],
+      ['file-one', 'Ch-', 1.2, '', 'file-two', 'Ch+', 3.4],
     ])
   })
 

@@ -1,6 +1,6 @@
 import type { PlotSummary, RepresentedDataRow } from './types'
 
-const AGGREGATE_COLUMNS = ['count', 'first', 'second', 'last', 'min', 'max', 'mean', 'median', 'std', 'sem', 'cv'] as const
+const AGGREGATE_COLUMNS = ['count', 'min', 'max', 'mean', 'median', 'std', 'sem', 'cv', 'first', 'second', 'last'] as const
 
 const CATEGORICAL_PLOT_TYPES = new Set(['swarm', 'box', 'violin'])
 
@@ -30,6 +30,46 @@ function categoryKey(row: RepresentedDataRow): string {
   return row.groupValue ?? String(row.x)
 }
 
+function blockKey(groupValue: string, colorValue: string | null): string {
+  return JSON.stringify([groupValue, colorValue])
+}
+
+/**
+ * Column-block order for categorical Raw Data.
+ * Group-only: one block per group. With color: one block per (group, color) that
+ * appears on the plot, group order then color order (matches Summary rows).
+ */
+function categoricalBlocks(
+  rows: readonly RepresentedDataRow[],
+  includeColor: boolean,
+): readonly { groupValue: string; colorValue: string | null }[] {
+  const groups: string[] = []
+  const seenGroups = new Set<string>()
+  for (const row of rows) {
+    const group = categoryKey(row)
+    if (!seenGroups.has(group)) {
+      seenGroups.add(group)
+      groups.push(group)
+    }
+  }
+  if (!includeColor) {
+    return groups.map((groupValue) => ({ groupValue, colorValue: null }))
+  }
+
+  const colors = [...new Set(rows.map((row) => row.colorValue).filter((value): value is string => value !== null))]
+    .sort((left, right) => left.localeCompare(right))
+  const present = new Set(rows.map((row) => blockKey(categoryKey(row), row.colorValue)))
+  const blocks: { groupValue: string; colorValue: string | null }[] = []
+  for (const groupValue of groups) {
+    for (const colorValue of colors) {
+      if (present.has(blockKey(groupValue, colorValue))) {
+        blocks.push({ groupValue, colorValue })
+      }
+    }
+  }
+  return blocks
+}
+
 /**
  * Display label for a represented row id.
  * Aggregate ids look like `aggregate:stem:"file-stem"`; expose the stem value only.
@@ -49,8 +89,8 @@ export function displayRepresentedRowId(rowId: string): string {
 /**
  * Build the Raw Data table for the summary panel and TSV copy.
  *
- * Swarm/box/violin use one column block per x-axis category (spreadsheet-oriented).
- * Other plot types keep one long-form row per represented point.
+ * Swarm/box/violin use one column block per visual x-axis cluster (group, or
+ * group×color when Color by is set). Other plot types keep long-form rows.
  */
 export function formatRepresentedDataTable(
   summary: PlotSummary,
@@ -81,39 +121,40 @@ export function formatRepresentedDataTable(
     return { headers, rows }
   }
 
-  const categories: string[] = []
-  const byCategory = new Map<string, RepresentedDataRow[]>()
+  const blocks = categoricalBlocks(summary.representedRows, includeColor)
+  const byBlock = new Map<string, RepresentedDataRow[]>()
+  for (const block of blocks) byBlock.set(blockKey(block.groupValue, block.colorValue), [])
   for (const represented of summary.representedRows) {
-    const category = categoryKey(represented)
-    const bucket = byCategory.get(category)
-    if (bucket) {
-      bucket.push(represented)
-    } else {
-      categories.push(category)
-      byCategory.set(category, [represented])
-    }
+    const key = blockKey(categoryKey(represented), includeColor ? represented.colorValue : null)
+    byBlock.get(key)?.push(represented)
   }
 
-  // One block per category: row_id, group label, y label [, color]. Headers repeat across blocks.
+  // One block per cluster: row_id, group [, color], y. Empty spacer column before blocks after the first.
   const headers: string[] = []
-  for (let index = 0; index < categories.length; index += 1) {
-    headers.push('row_id', groupLabel, yLabel)
+  for (let blockIndex = 0; blockIndex < blocks.length; blockIndex += 1) {
+    if (blockIndex > 0) headers.push('')
+    headers.push('row_id', groupLabel)
     if (includeColor) headers.push(colorLabel)
+    headers.push(yLabel)
   }
 
-  const maxLength = categories.reduce((longest, category) => Math.max(longest, byCategory.get(category)!.length), 0)
+  const maxLength = blocks.reduce((longest, block) => Math.max(longest, byBlock.get(blockKey(block.groupValue, block.colorValue))!.length), 0)
   const rows: unknown[][] = []
   for (let index = 0; index < maxLength; index += 1) {
     const cells: unknown[] = []
-    for (const category of categories) {
-      const point = byCategory.get(category)![index]
+    for (let blockIndex = 0; blockIndex < blocks.length; blockIndex += 1) {
+      if (blockIndex > 0) cells.push('')
+      const block = blocks[blockIndex]!
+      const point = byBlock.get(blockKey(block.groupValue, block.colorValue))![index]
       if (!point) {
-        cells.push('', '', '')
+        cells.push('', '')
         if (includeColor) cells.push('')
+        cells.push('')
         continue
       }
-      cells.push(displayRepresentedRowId(point.rowId), category, point.y)
-      if (includeColor) cells.push(point.colorValue ?? '')
+      cells.push(displayRepresentedRowId(point.rowId), block.groupValue)
+      if (includeColor) cells.push(block.colorValue ?? '')
+      cells.push(point.y)
     }
     rows.push(cells)
   }
@@ -153,7 +194,7 @@ export function formatPlotSummaryToTsv(
   }
 
   const aggregateColumns = summary.plotType === 'box' || summary.plotType === 'violin'
-    ? ['count', 'first', 'second', 'last', 'min', 'q1', 'median', 'q3', 'max', 'iqr', 'mean', 'std', 'sem', 'cv'] as const
+    ? ['count', 'min', 'q1', 'median', 'q3', 'max', 'iqr', 'mean', 'std', 'sem', 'cv', 'first', 'second', 'last'] as const
     : AGGREGATE_COLUMNS
   if (lines.length) lines.push('')
   lines.push('=== Summary table ===', row([...dimensionHeaders, ...aggregateColumns]))
