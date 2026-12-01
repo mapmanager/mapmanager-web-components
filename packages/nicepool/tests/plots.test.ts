@@ -184,36 +184,77 @@ describe('plot preparation and summaries', () => {
     const summary = summarizePlot(data)
     expect(data.categories).toEqual(['control', 'treated'])
     expect(summary.aggregateRows[0]?.statistics).toMatchObject({ q1: 1.5, q3: 2.5, iqr: 1 })
-    expect(buildPlotlySpecification(data, { primaryRowId: null, selectedRowIds: [] }, 'dark', 'scattergl').traces[0]).toMatchObject({ type: 'box', pointpos: 0 })
+    expect(typeof data.points[0]?.centerX).toBe('number')
+    expect(buildPlotlySpecification(data, { primaryRowId: null, selectedRowIds: [] }, 'dark', 'scattergl').traces[0]).toMatchObject({
+      type: 'box',
+      boxpoints: false,
+    })
     const violin = prepareDistribution(dataset, { ...state, plotType: 'violin' })
-    expect(buildPlotlySpecification(violin, { primaryRowId: null, selectedRowIds: [] }, 'dark', 'scattergl').traces[0]).toMatchObject({ type: 'violin', pointpos: 0 })
+    expect(buildPlotlySpecification(violin, { primaryRowId: null, selectedRowIds: [] }, 'dark', 'scattergl').traces[0]).toMatchObject({
+      type: 'violin',
+      points: false,
+    })
   })
 
-  it.each(['box', 'violin'] as const)('applies the Hover option to the complete %s trace', (plotType) => {
+  it.each(['box', 'violin'] as const)('applies the Hover option to %s raw point traces', (plotType) => {
     const dataset = new DatasetStore(edgeDataset)
     const state = {
       ...defaultPlotState(dataset), plotType,
       groupColumn: 'condition', colorColumn: null, yColumn: 'y',
     }
-    const hidden = buildPlotlySpecification(
+    const hiddenTraces = buildPlotlySpecification(
       prepareDistribution(dataset, state),
       { primaryRowId: null, selectedRowIds: [] },
       'dark',
       'scattergl',
-    ).traces[0] as { hoverinfo?: unknown; hovertemplate?: unknown; hoveron?: unknown }
-    const shown = buildPlotlySpecification(
+    ).traces
+    const shownTraces = buildPlotlySpecification(
       prepareDistribution(dataset, { ...state, showHover: true }),
       { primaryRowId: null, selectedRowIds: [] },
       'dark',
       'scattergl',
-    ).traces[0] as { hoverinfo?: unknown; hovertemplate?: unknown; hoveron?: unknown }
+    ).traces
+    const hiddenRaw = hiddenTraces.find((trace) => trace.type === 'scatter') as {
+      hoverinfo?: unknown
+      hovertemplate?: unknown
+    }
+    const shownRaw = shownTraces.find((trace) => trace.type === 'scatter') as {
+      hoverinfo?: unknown
+      hovertemplate?: unknown
+    }
 
-    expect(hidden.hoveron).toBe('points')
-    expect(hidden.hoverinfo).toBe('none')
-    expect(hidden.hovertemplate).toBeUndefined()
-    expect(shown.hovertemplate).toContain('row=%{customdata[0]}')
-    expect(shown.hoverinfo).toBeUndefined()
-    expect(shown.hoveron).toBe('points')
+    expect(hiddenTraces[0]).toMatchObject({ type: plotType, hoverinfo: 'skip' })
+    expect(hiddenRaw.hoverinfo).toBe('none')
+    expect(hiddenRaw.hovertemplate).toBeUndefined()
+    expect(shownRaw.hovertemplate).toContain('row=%{customdata[0]}')
+    expect(shownRaw.hoverinfo).toBeUndefined()
+  })
+
+  it.each(['box', 'violin'] as const)('draws a yellow selection overlay for %s raw points', (plotType) => {
+    const dataset = new DatasetStore(edgeDataset)
+    const data = prepareDistribution(dataset, {
+      ...defaultPlotState(dataset),
+      plotType,
+      groupColumn: 'condition',
+      colorColumn: null,
+      yColumn: 'y',
+    })
+    const specification = buildPlotlySpecification(
+      data,
+      { primaryRowId: 'a', selectedRowIds: ['a'] },
+      'dark',
+      'scattergl',
+    )
+    const overlay = specification.traces.at(-1)
+    expect(overlay).toMatchObject({
+      type: 'scatter',
+      mode: 'markers',
+      name: 'Selected',
+      meta: { nicepoolSelectionOverlay: true },
+      marker: { color: '#eab308' },
+    })
+    expect(specification.traces.some((trace) => trace.type === plotType)).toBe(true)
+    expect(specification.traces.some((trace) => trace.type === 'scatter' && trace.name !== 'Selected')).toBe(true)
   })
 
   it('does not render a numeric zero line through the first swarm category', () => {

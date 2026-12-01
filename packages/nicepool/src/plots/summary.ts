@@ -37,7 +37,10 @@ export function summarizePlot(data: PreparedPlotData): PlotSummary {
     : data.points
   const representedRows = pointsInPlotOrder.map((point) => ({
     rowId: point.rowId,
-    x: data.type === 'swarm' ? point.groupValue : point.x,
+    // Swarm / box / violin store jittered numeric x; export the category label.
+    x: data.type === 'swarm' || data.type === 'box' || data.type === 'violin'
+      ? point.groupValue
+      : point.x,
     y: point.y,
     groupValue: point.groupValue,
     colorValue: point.colorValue,

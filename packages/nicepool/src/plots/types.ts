@@ -42,7 +42,8 @@ export interface PreparedDistributionData {
   state: PlotState
   axisLabels: PreparedAxisLabels
   categories: readonly string[]
-  points: readonly PreparedPoint[]
+  /** Jittered numeric coordinates (same contract as swarm) for raw + selection overlay. */
+  points: readonly PreparedSwarmPoint[]
 }
 
 export interface PreparedHistogramBin {

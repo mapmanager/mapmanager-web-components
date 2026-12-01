@@ -106,8 +106,11 @@ function unitRandom(value: string, seed: number): number {
   return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296
 }
 
-/** Prepare deterministic categorical swarm coordinates and row identity. */
-export function prepareSwarm(dataset: DatasetStore, state: PlotState): PreparedSwarmData {
+/** Deterministic category centers + jitter shared by swarm, box, and violin. */
+function prepareJitteredGroupedPoints(
+  dataset: DatasetStore,
+  state: PlotState,
+): { categories: string[]; points: PreparedSwarmPoint[] } {
   const candidates = groupedCandidates(dataset, state)
   const categories = [...new Set(candidates.map(({ groupValue }) => groupValue))]
     .sort((left, right) => dataset.compareCategories(state.groupColumn!, left, right))
@@ -117,9 +120,12 @@ export function prepareSwarm(dataset: DatasetStore, state: PlotState): PreparedS
   const colorPositions = new Map(colors.map((color, index) => [color, index]))
   const points: PreparedSwarmPoint[] = candidates.map(({ sourceIndex, rowId, groupValue, colorValue, y }) => {
     const categoryPosition = categoryPositions.get(groupValue)!
-    const jitter = (unitRandom(`${rowId}\u0000${groupValue}\u0000${colorValue ?? ''}`, state.jitterSeed) - 0.5) * state.swarmJitterAmount
+    const jitter = (unitRandom(`${rowId}\u0000${groupValue}\u0000${colorValue ?? ''}`, state.jitterSeed) - 0.5)
+      * state.swarmJitterAmount
     const colorPosition = colorValue === null ? 0 : colorPositions.get(colorValue) ?? 0
-    const offset = colors.length > 1 ? (colorPosition - (colors.length - 1) / 2) * state.swarmGroupOffset : 0
+    const offset = colors.length > 1
+      ? (colorPosition - (colors.length - 1) / 2) * state.swarmGroupOffset
+      : 0
     const centerX = categoryPosition + offset
     return {
       rowId,
@@ -132,19 +138,40 @@ export function prepareSwarm(dataset: DatasetStore, state: PlotState): PreparedS
       colorValue,
     }
   })
-  return Object.freeze({ type: 'swarm', state, axisLabels: { x: dataset.axisLabel(state.groupColumn!), y: dataset.axisLabel(state.yColumn) }, categories: Object.freeze(categories), points: Object.freeze(points) })
+  return { categories, points }
 }
 
-/** Prepare categorical observations shared by box and violin rendering. */
+/** Prepare deterministic categorical swarm coordinates and row identity. */
+export function prepareSwarm(dataset: DatasetStore, state: PlotState): PreparedSwarmData {
+  const { categories, points } = prepareJitteredGroupedPoints(dataset, state)
+  return Object.freeze({
+    type: 'swarm',
+    state,
+    axisLabels: {
+      x: dataset.axisLabel(state.groupColumn!),
+      y: dataset.axisLabel(state.yColumn),
+    },
+    categories: Object.freeze(categories),
+    points: Object.freeze(points),
+  })
+}
+
+/** Prepare categorical box/violin data with NicePool-owned jittered point coordinates. */
 export function prepareDistribution(dataset: DatasetStore, state: PlotState): PreparedDistributionData {
-  if (state.plotType !== 'box' && state.plotType !== 'violin') throw new PlotConfigurationError('Distribution preparation requires box or violin state')
-  const candidates = groupedCandidates(dataset, state)
-  const categories = [...new Set(candidates.map(({ groupValue }) => groupValue))]
-    .sort((left, right) => dataset.compareCategories(state.groupColumn!, left, right))
-  const points: PreparedPoint[] = candidates.map(({ sourceIndex, rowId, groupValue, colorValue, y }) => ({
-    sourceIndex, rowId, x: groupValue, y, groupValue, colorValue,
-  }))
-  return Object.freeze({ type: state.plotType, state, axisLabels: { x: dataset.axisLabel(state.groupColumn!), y: dataset.axisLabel(state.yColumn) }, categories: Object.freeze(categories), points: Object.freeze(points) })
+  if (state.plotType !== 'box' && state.plotType !== 'violin') {
+    throw new PlotConfigurationError('Distribution preparation requires box or violin state')
+  }
+  const { categories, points } = prepareJitteredGroupedPoints(dataset, state)
+  return Object.freeze({
+    type: state.plotType,
+    state,
+    axisLabels: {
+      x: dataset.axisLabel(state.groupColumn!),
+      y: dataset.axisLabel(state.yColumn),
+    },
+    categories: Object.freeze(categories),
+    points: Object.freeze(points),
+  })
 }
 
 /** Prepare globally aligned bins shared by histogram rendering and summaries. */

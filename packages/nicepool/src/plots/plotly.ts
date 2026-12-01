@@ -1,7 +1,14 @@
 import type * as Plotly from 'plotly.js'
 
 import type { LegendPosition, NicePoolSelection, NicePoolTheme, RowId } from '../core/types'
-import type { PreparedDistributionData, PreparedHistogramData, PreparedPlotData, PreparedPoint, PreparedSwarmData } from './types'
+import type {
+  PreparedDistributionData,
+  PreparedHistogramData,
+  PreparedPlotData,
+  PreparedPoint,
+  PreparedSwarmData,
+  PreparedSwarmPoint,
+} from './types'
 
 export interface PlotlySpecification {
   traces: Plotly.Data[]
@@ -15,8 +22,10 @@ export type PointTraceType = 'scatter' | 'scattergl'
 /** Marker fill for selected points (user and programmatic selection). */
 const SELECTION_MARKER_COLOR = '#eab308'
 
-function groupedPoints(points: readonly PreparedPoint[]): readonly [string, readonly PreparedPoint[]][] {
-  const groups = new Map<string, PreparedPoint[]>()
+function groupedPoints<T extends PreparedPoint>(
+  points: readonly T[],
+): readonly [string, readonly T[]][] {
+  const groups = new Map<string, T[]>()
   for (const point of points) {
     const label = point.colorValue ?? point.groupValue ?? 'data'
     const group = groups.get(label) ?? []
@@ -120,24 +129,61 @@ function swarmOverlays(data: PreparedSwarmData, pointTraceType: PointTraceType):
   return [trace]
 }
 
-function distributionTraces(data: PreparedDistributionData): Plotly.Data[] {
-  return groupedPoints(data.points).map(([name, points]) => ({
+/**
+ * Box/violin shapes plus NicePool-owned raw markers and selection overlay.
+ *
+ * Sample points use SVG ``scatter`` (not WebGL) so they layer with Plotly's SVG
+ * box/violin traces. Jitter lives in prepared coordinates; Plotly sample
+ * points are disabled.
+ */
+function distributionTraces(
+  data: PreparedDistributionData,
+  selection: NicePoolSelection,
+): Plotly.Data[] {
+  const grouped = groupedPoints<PreparedSwarmPoint>(data.points)
+  const shapes = grouped.map(([name, points]) => ({
     type: data.type,
     name,
-    x: points.map(({ x }) => x),
-    y: points.map(({ y }) => y),
-    customdata: points.map(({ rowId }) => [rowId]),
+    // Category center (no jitter) so the distribution shape stays on the tick.
+    x: points.map((point) => point.centerX),
+    y: points.map((point) => point.y),
     showlegend: data.state.showLegend,
-    // Distribution shapes remain visual context; the shared Hover option
-    // controls only caller-owned observations.
-    hoveron: 'points',
+    hoverinfo: 'skip',
     ...(data.type === 'box'
-      ? { boxpoints: data.state.showRaw ? 'all' : false, jitter: 0.3, pointpos: 0 }
-      : { points: data.state.showRaw ? 'all' : false, pointpos: 0, jitter: 0.3, box: { visible: true }, meanline: { visible: true } }),
-    ...(data.state.showHover
-      ? { hovertemplate: 'row=%{customdata[0]}<br>group=%{x}<br>y=%{y}<extra>%{fullData.name}</extra>' }
-      : { hoverinfo: 'none' }),
+      ? { boxpoints: false as const }
+      : {
+          points: false as const,
+          box: { visible: true },
+          meanline: { visible: true },
+        }),
   } as unknown as Plotly.Data))
+  // SVG scatter keeps raw points and the yellow overlay above the SVG shapes.
+  const pointRenderer: PointTraceType = 'scatter'
+  const raw = data.state.showRaw
+    ? grouped.map(([name, points]) => ({
+        ...pointTrace(
+          name,
+          points,
+          selection,
+          data.state.pointSize,
+          data.state.showHover,
+          pointRenderer,
+        ),
+        // Shapes own the legend; raw markers would otherwise duplicate entries.
+        showlegend: false,
+      }))
+    : []
+  const traces = [...shapes, ...raw]
+  if (data.state.showRaw) {
+    const overlay = selectedPointOverlay(
+      data.points,
+      selection,
+      data.state.pointSize,
+      pointRenderer,
+    )
+    if (overlay) traces.push(overlay)
+  }
+  return traces
 }
 
 function histogramTraces(data: PreparedHistogramData): Plotly.Data[] {
@@ -181,9 +227,11 @@ export function buildPlotlySpecification(
   pointTraceType: PointTraceType,
 ): PlotlySpecification {
   let traces: Plotly.Data[]
-  if (data.type === 'box' || data.type === 'violin') traces = distributionTraces(data)
-  else if (data.type === 'histogram' || data.type === 'cumulativeHistogram') traces = histogramTraces(data)
-  else {
+  if (data.type === 'box' || data.type === 'violin') {
+    traces = distributionTraces(data, selection)
+  } else if (data.type === 'histogram' || data.type === 'cumulativeHistogram') {
+    traces = histogramTraces(data)
+  } else {
     // Plotly renders WebGL canvases above SVG traces regardless of trace-array
     // order. Keep raw, summary, and selection point layers in the same renderer
     // family so their declared order is honored without giving up WebGL for
@@ -213,6 +261,9 @@ export function buildPlotlySpecification(
     gridcolor: dark ? '#374151' : '#e5e7eb',
     zerolinecolor: dark ? '#6b7280' : '#9ca3af',
   }
+  const categoricalNumericX = data.type === 'swarm'
+    || data.type === 'box'
+    || data.type === 'violin'
   const layout: Partial<Plotly.Layout> = {
     autosize: true,
     margin: {
@@ -232,10 +283,10 @@ export function buildPlotlySpecification(
     hovermode: 'closest',
     legend: legendLayout(data.state.legendPosition),
     uirevision: 'nicepool',
-    xaxis: data.type === 'swarm'
+    xaxis: categoricalNumericX
       ? {
           ...axisStyle,
-          // Swarm categories use numeric positions starting at zero. A numeric
+          // Category plots use numeric positions starting at zero. A numeric
           // zero line would otherwise look like an unrequested grid line through
           // the first category.
           zeroline: false,
