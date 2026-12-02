@@ -311,6 +311,23 @@ describe('plot preparation and summaries', () => {
     expect(cleared.layout.selectionrevision).toBe('[]')
   })
 
+  it('defaults scatter, swarm, box, and violin to lasso dragmode', () => {
+    const dataset = new DatasetStore(edgeDataset)
+    const selection = { primaryRowId: null, selectedRowIds: [] }
+    const base = { ...defaultPlotState(dataset), xColumn: 'x', yColumn: 'y', groupColumn: 'condition' }
+    const lassoPlots = [
+      prepareScatter(dataset, { ...base, plotType: 'scatter' }),
+      prepareSwarm(dataset, { ...base, plotType: 'swarm' }),
+      prepareDistribution(dataset, { ...base, plotType: 'box' }),
+      prepareDistribution(dataset, { ...base, plotType: 'violin' }),
+    ]
+    for (const data of lassoPlots) {
+      expect(buildPlotlySpecification(data, selection, 'dark', 'scattergl').layout.dragmode).toBe('lasso')
+    }
+    const histogram = prepareHistogram(dataset, { ...base, plotType: 'histogram' })
+    expect(buildPlotlySpecification(histogram, selection, 'dark', 'scattergl').layout.dragmode).toBe('zoom')
+  })
+
   it('renders selected points in one final overlay above raw and summary traces', () => {
     const dataset = new DatasetStore(edgeDataset)
     const data = prepareSwarm(dataset, {

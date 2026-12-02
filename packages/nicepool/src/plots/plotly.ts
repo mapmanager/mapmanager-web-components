@@ -275,7 +275,7 @@ export function buildPlotlySpecification(
     paper_bgcolor: dark ? '#111827' : '#ffffff',
     plot_bgcolor: dark ? '#111827' : '#ffffff',
     font: { color: dark ? '#e5e7eb' : '#172033' },
-    dragmode: data.type === 'scatter' || data.type === 'swarm' ? 'lasso' : 'zoom',
+    dragmode: ['scatter', 'swarm', 'box', 'violin'].includes(data.type) ? 'lasso' : 'zoom',
     selectionrevision: JSON.stringify(selection.selectedRowIds),
     showlegend: data.state.showLegend,
     // Plotly click events use its point-picking/hover pipeline. Keep that
