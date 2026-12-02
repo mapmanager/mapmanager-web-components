@@ -427,6 +427,89 @@ async function copySummary(): Promise<void> {
   }
 }
 
+const jsonTransferMenu = ref<HTMLDetailsElement | null>(null)
+
+function closeJsonTransferMenu(): void {
+  if (jsonTransferMenu.value) jsonTransferMenu.value.open = false
+}
+
+function prettyJson(value: unknown): string {
+  return JSON.stringify(value, null, 2)
+}
+
+function softPasteFailure(reason: unknown): void {
+  const message = reason instanceof Error ? reason.message : String(reason)
+  showStatus(message ? `Paste failed: ${message}` : 'Paste failed')
+}
+
+async function copyActivePlotJson(): Promise<void> {
+  if (!state.value) return
+  closeJsonTransferMenu()
+  const plotIndex = state.value.activePlotIndex
+  try {
+    await navigator.clipboard.writeText(prettyJson(getState().plots[plotIndex]))
+    showStatus(`Copied Plot ${plotIndex + 1} JSON`)
+  } catch {
+    showStatus('Copy failed')
+  }
+}
+
+async function pasteActivePlotJson(): Promise<void> {
+  if (!state.value) return
+  closeJsonTransferMenu()
+  const plotIndex = state.value.activePlotIndex
+  try {
+    const text = await navigator.clipboard.readText()
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(text)
+    } catch {
+      showStatus('Paste failed: clipboard is not valid JSON')
+      return
+    }
+    engine.setPlotState(parsed as PlotState, plotIndex)
+    selectedPresetName.value = ''
+    refresh()
+    emit('state-change', getState())
+    showStatus(`Pasted JSON → Plot ${plotIndex + 1}`)
+  } catch (reason) {
+    softPasteFailure(reason)
+  }
+}
+
+async function copyLayoutJson(): Promise<void> {
+  if (!state.value) return
+  closeJsonTransferMenu()
+  try {
+    await navigator.clipboard.writeText(prettyJson(getState()))
+    showStatus('Copied Layout JSON')
+  } catch {
+    showStatus('Copy failed')
+  }
+}
+
+async function pasteLayoutJson(): Promise<void> {
+  if (!state.value) return
+  closeJsonTransferMenu()
+  try {
+    const text = await navigator.clipboard.readText()
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(text)
+    } catch {
+      showStatus('Paste failed: clipboard is not valid JSON')
+      return
+    }
+    engine.setState(parsed as NicePoolState)
+    selectedPresetName.value = ''
+    refresh()
+    emit('state-change', getState())
+    showStatus('Pasted JSON → Layout')
+  } catch (reason) {
+    softPasteFailure(reason)
+  }
+}
+
 function displayStatistic(value: number | null): string {
   return value === null ? '' : new Intl.NumberFormat(undefined, { maximumSignificantDigits: 6 }).format(value)
 }
@@ -453,13 +536,22 @@ onBeforeUnmount(() => {
 <template>
   <section class="nicepool-shell" :class="`nicepool-theme-${activeTheme}`" :style="{ '--nicepool-controls-width': `${controlsWidth}px`, '--nicepool-tables-height': `${tablesHeight}px` }">
     <aside v-if="state && plotState" class="nicepool-controls" :class="{ 'nicepool-controls-collapsed': controlsWidth === 0 }">
-      <div class="nicepool-control-row">
+      <div class="nicepool-control-row nicepool-control-row-with-menu">
         <label>Layout<select :value="state.layout" @change="setLayout(($event.target as HTMLSelectElement).value as PlotLayout)">
           <option value="1x1">1×1</option><option value="1x2">1×2</option><option value="2x1">2×1</option><option value="2x2">2×2</option>
         </select></label>
         <label>Edit plot<select :value="state.activePlotIndex" @change="setActivePlot(Number(($event.target as HTMLSelectElement).value))">
           <option v-for="index in visibleIndexes" :key="index" :value="index">Plot {{ index + 1 }}</option>
         </select></label>
+        <details ref="jsonTransferMenu" class="nicepool-json-transfer">
+          <summary aria-label="Copy or paste plot and layout JSON"><span aria-hidden="true">☰</span></summary>
+          <div class="nicepool-json-transfer-menu" role="menu">
+            <button type="button" role="menuitem" @click="copyActivePlotJson">Copy Plot {{ state.activePlotIndex + 1 }} → JSON</button>
+            <button type="button" role="menuitem" @click="pasteActivePlotJson">Paste JSON → Plot {{ state.activePlotIndex + 1 }}</button>
+            <button type="button" role="menuitem" @click="copyLayoutJson">Copy Layout → JSON</button>
+            <button type="button" role="menuitem" @click="pasteLayoutJson">Paste JSON → Layout</button>
+          </div>
+        </details>
       </div>
       <fieldset v-if="filterColumns.length"><legend>Filters</legend>
         <label v-for="column in filterColumns" :key="column">{{ columnLabel(column) }}<select :value="String(plotState.preFilters[column] ?? '')" @change="updateFilter(column, ($event.target as HTMLSelectElement).value)">
