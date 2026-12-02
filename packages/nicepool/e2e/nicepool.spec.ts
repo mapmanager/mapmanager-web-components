@@ -1,4 +1,13 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
+
+/**
+ * Layout plot-grid select (not the JSON transfer menu).
+ * Label accessible text includes option captions (e.g. Layout1×1…), so match a
+ * prefix rather than an exact ``Layout`` string.
+ */
+function layoutSelect(pool: Locator): Locator {
+  return pool.locator('.nicepool-controls label').filter({ hasText: /^Layout/ }).locator('select')
+}
 
 async function plotSnapshot(page: Page) {
   return page.locator('.nicepool-plot').first().evaluate((element) => {
@@ -39,7 +48,7 @@ test('keeps preset selection visible while preset editing is toggled', async ({ 
   const pool = page.locator('nice-pool')
   await expect(pool.getByLabel('Preset')).toBeVisible()
   const presetBox = await pool.getByLabel('Preset').boundingBox()
-  const layoutBox = await pool.getByLabel('Layout').boundingBox()
+  const layoutBox = await layoutSelect(pool).boundingBox()
   expect(presetBox).not.toBeNull()
   expect(layoutBox).not.toBeNull()
   expect(presetBox!.y).toBeLessThan(layoutBox!.y)
@@ -77,7 +86,7 @@ test('collapses and restores controls through the public element API', async ({ 
 test('defaults tables collapsed and restores them through the public element API', async ({ page }) => {
   await page.goto('/element-demo.html')
   const pool = page.locator('nice-pool')
-  const tables = pool.getByLabel('Tables')
+  const tables = pool.getByRole('region', { name: 'Tables', exact: true })
 
   await expect.poll(() => pool.evaluate((element) =>
     (element as HTMLElement & { getTablesCollapsed(): boolean }).getTablesCollapsed(),
@@ -87,7 +96,9 @@ test('defaults tables collapsed and restores them through the public element API
   await pool.evaluate((element) => {
     (element as HTMLElement & { setTablesCollapsed(collapsed: boolean): void }).setTablesCollapsed(false)
   })
-  await expect.poll(() => tables.evaluate((element) => element.getBoundingClientRect().height)).toBe(220)
+  // Bounding box can be 220–221px (CSS height plus border/subpixel).
+  await expect.poll(() => tables.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(220)
+  await expect.poll(() => tables.evaluate((element) => element.getBoundingClientRect().height)).toBeLessThan(230)
   await expect.poll(() => pool.evaluate((element) =>
     (element as HTMLElement & { getTablesCollapsed(): boolean }).getTablesCollapsed(),
   )).toBe(false)
@@ -255,7 +266,7 @@ test('publishes complete preset collections for user saves, overwrites, and dele
   await savedWorkspace.getByRole('button', { name: 'Save' }).click()
   await expect(pool.getByLabel('Preset')).toHaveValue('Host preset')
 
-  await pool.getByLabel('Layout').selectOption('1x2')
+  await layoutSelect(pool).selectOption('1x2')
   await savedWorkspace.getByRole('button', { name: 'Save' }).click()
   await savedWorkspace.getByRole('button', { name: 'Delete' }).click()
 

@@ -564,7 +564,7 @@ onBeforeUnmount(() => {
           <option v-for="index in visibleIndexes" :key="index" :value="index">Plot {{ index + 1 }}</option>
         </select></label>
         <details ref="jsonTransferMenu" class="nicepool-json-transfer">
-          <summary aria-label="Copy or paste plot and layout JSON"><span aria-hidden="true">☰</span></summary>
+          <summary aria-label="Copy or paste plot and workspace JSON"><span aria-hidden="true">☰</span></summary>
           <div class="nicepool-json-transfer-menu" role="menu">
             <button type="button" role="menuitem" @click="copyActivePlotJson">Copy Plot {{ state.activePlotIndex + 1 }} → JSON</button>
             <button type="button" role="menuitem" @click="pasteActivePlotJson">Paste JSON → Plot {{ state.activePlotIndex + 1 }}</button>
