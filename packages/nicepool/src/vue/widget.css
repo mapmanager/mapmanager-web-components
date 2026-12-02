@@ -52,9 +52,7 @@
 .nicepool-theme-dark .modebar { background: rgba(17, 24, 39, 0.88) !important; }
 .nicepool-theme-dark .modebar-btn path { fill: #d1d5db !important; }
 .nicepool-error { margin: 20px; padding: 12px; color: var(--np-error-text); background: var(--np-error-bg); border-radius: 6px; }
-.nicepool-empty, .nicepool-status { color: var(--np-muted); }
-.nicepool-empty { margin: 24px; }
-.nicepool-status { margin: 0; }
+.nicepool-empty { margin: 24px; color: var(--np-muted); }
 .nicepool-splitter { position: relative; background: var(--np-divider); touch-action: none; user-select: none; }
 .nicepool-splitter::after { content: ''; position: absolute; border-radius: 999px; background: var(--np-grip); }
 .nicepool-splitter:hover, .nicepool-splitter:focus-visible { background: var(--np-hover); outline: none; }

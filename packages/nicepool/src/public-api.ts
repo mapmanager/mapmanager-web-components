@@ -6,6 +6,8 @@ export {
   displayRepresentedRowId,
   formatPlotSummaryToTsv,
   formatRepresentedDataTable,
+  formatSelectedRepresentedDataTable,
+  representedDataTableToTsv,
 } from './plots/summary-format'
 export { describeEmptyPlot } from './plots/diagnostics'
 export * from './plots/types'

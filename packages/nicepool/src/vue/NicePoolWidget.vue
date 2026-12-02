@@ -5,7 +5,12 @@ import { createNicePoolPresets, validateNicePoolPreset, validateNicePoolPresets,
 import type { AggregateStatistic, ColumnSchema, DataLevel, DatasetInput, NicePoolPreset, NicePoolPresetDefinition, NicePoolSelection, NicePoolState, NicePoolTheme, NicePoolValue, PlotLayout, PlotState, RowId } from '../core/types'
 import type { PreparedPlot, PlotSummary } from '../plots/types'
 import { describeEmptyPlot } from '../plots/diagnostics'
-import { formatPlotSummaryToTsv, formatRepresentedDataTable } from '../plots/summary-format'
+import {
+  formatPlotSummaryToTsv,
+  formatRepresentedDataTable,
+  formatSelectedRepresentedDataTable,
+  representedDataTableToTsv,
+} from '../plots/summary-format'
 import PlotlyView from './PlotlyView.vue'
 import ColumnSelectionTable from './ColumnSelectionTable.vue'
 import NicePoolTable from './NicePoolTable.vue'
@@ -45,16 +50,21 @@ const minimumTablesHeight = 80
 const maximumTablesHeight = 900
 const tablesHeight = ref(props.tablesCollapsed ? 0 : defaultTablesHeight)
 const expandedTablesHeight = ref(defaultTablesHeight)
-const widgetStatus = ref('')
+const transientStatus = ref('')
 const activeTableTab = ref<'data' | 'aggregate' | 'selection' | 'summary'>('data')
 let stopPointerResize: (() => void) | null = null
 let statusTimeout: ReturnType<typeof setTimeout> | null = null
 
+/** Footer text: transient copy/paste notices, otherwise live selection count. */
+const footerStatus = computed(() => (
+  transientStatus.value || `Selected ${selection.value.selectedRowIds.length}`
+))
+
 function showStatus(message: string): void {
-  widgetStatus.value = message
+  transientStatus.value = message
   if (statusTimeout !== null) clearTimeout(statusTimeout)
   statusTimeout = setTimeout(() => {
-    widgetStatus.value = ''
+    transientStatus.value = ''
     statusTimeout = null
   }, 3_000)
 }
@@ -171,14 +181,24 @@ const summaryXLabel = computed(() => {
   return activePrepared.value?.data.axisLabels.x ?? 'X'
 })
 const summaryYLabel = computed(() => activePrepared.value?.data.axisLabels.y ?? 'Y')
+const representedDataOptions = computed(() => ({
+  xLabel: summaryXLabel.value,
+  yLabel: summaryYLabel.value,
+  groupLabel: summaryGroupLabel.value,
+  colorLabel: summaryColorLabel.value,
+}))
 const rawDataTable = computed(() => activeSummary.value
-  ? formatRepresentedDataTable(activeSummary.value, {
-      xLabel: summaryXLabel.value,
-      yLabel: summaryYLabel.value,
-      groupLabel: summaryGroupLabel.value,
-      colorLabel: summaryColorLabel.value,
-    })
+  ? formatRepresentedDataTable(activeSummary.value, representedDataOptions.value)
   : null)
+const selectionDataTable = computed(() => {
+  revision.value
+  if (!activeSummary.value) return null
+  return formatSelectedRepresentedDataTable(
+    activeSummary.value,
+    selection.value.selectedRowIds,
+    representedDataOptions.value,
+  )
+})
 const visibleIndexes = computed(() => state.value ? Array.from({ length: visiblePlotCount(state.value.layout) }, (_, index) => index) : [])
 function columnSchemas(names: readonly string[]): readonly ColumnSchema[] {
   return names.map((name) => engine.dataset.columnSchema(name))
@@ -212,13 +232,6 @@ const availableXColumns = computed(() => {
 })
 const rawTableColumns = computed(() => { revision.value; return preparedPlots.value.length ? engine.dataset.schema : [] })
 const aggregateTableColumns = computed(() => activeAggregate.value?.dataset.schema ?? [])
-const selectionTableDataset = computed(() => activeAggregate.value?.dataset ?? (preparedPlots.value.length ? engine.dataset : null))
-const selectedRows = computed(() => {
-  revision.value
-  if (!selectionTableDataset.value) return []
-  const selected = new Set(selection.value.selectedRowIds)
-  return selectionTableDataset.value.rows.filter((row) => selected.has(String(row[selectionTableDataset.value!.rowIdColumn])))
-})
 
 function emptyPlotMessage(prepared: PreparedPlot): string | null {
   return describeEmptyPlot(prepared.aggregate?.dataset ?? engine.dataset, prepared.data.state, prepared.data)
@@ -415,15 +428,22 @@ async function copySummary(): Promise<void> {
     await navigator.clipboard.writeText(formatPlotSummaryToTsv(activeSummary.value, {
       includeParameters: true,
       includeRepresentedRows: true,
-      xLabel: summaryXLabel.value,
-      yLabel: summaryYLabel.value,
-      groupLabel: summaryGroupLabel.value,
-      colorLabel: summaryColorLabel.value,
+      ...representedDataOptions.value,
     }))
     showStatus(`Copied Plot ${engine.state.activePlotIndex + 1} summary`)
   } catch (reason) {
     showStatus('Copy failed')
     error.value = reason instanceof Error ? reason.message : String(reason)
+  }
+}
+
+async function copySelectionTable(): Promise<void> {
+  if (!selectionDataTable.value) return
+  try {
+    await navigator.clipboard.writeText(representedDataTableToTsv(selectionDataTable.value))
+    showCopyStatus('Selection', selection.value.selectedRowIds.length)
+  } catch (reason) {
+    handleActionError(reason instanceof Error ? reason.message : String(reason))
   }
 }
 
@@ -605,7 +625,7 @@ onBeforeUnmount(() => {
         <label>Name<input v-model="presetName" type="text" placeholder="Preset name" /></label>
         <div class="nicepool-control-row"><button type="button" @click="savePreset">Save</button><button type="button" :disabled="!selectedPresetName" @click="deletePreset">Delete</button></div>
       </fieldset>
-      <button type="button" @click="clearSelection(true)">Clear selection</button><p class="nicepool-status">Selected {{ selection.selectedRowIds.length }}</p>
+      <button type="button" @click="clearSelection(true)">Clear selection (esc)</button>
     </aside>
     <div class="nicepool-splitter nicepool-splitter-vertical" role="separator" aria-label="Resize controls" aria-orientation="vertical" tabindex="0" @pointerdown="startResize('vertical', $event)" @keydown="resizeWithKeyboard('vertical', $event)" />
     <section class="nicepool-plot-region">
@@ -631,7 +651,21 @@ onBeforeUnmount(() => {
           </div>
           <NicePoolTable v-if="activeTableTab === 'data'" role="tabpanel" label="Data" :rows="engine.dataset.rows" :columns="rawTableColumns" :row-id-column="engine.dataset.rowIdColumn" @copied="showCopyStatus" @error="handleActionError" />
           <NicePoolTable v-else-if="activeTableTab === 'aggregate' && activeAggregate" role="tabpanel" :label="`Plot ${state!.activePlotIndex + 1} aggregate`" :rows="activeAggregate.dataset.rows" :columns="aggregateTableColumns" :row-id-column="activeAggregate.dataset.rowIdColumn" @copied="showCopyStatus" @error="handleActionError" />
-          <NicePoolTable v-else-if="activeTableTab === 'selection' && selectionTableDataset" role="tabpanel" label="Selection" :rows="selectedRows" :columns="selectionTableDataset.schema" :row-id-column="selectionTableDataset.rowIdColumn" @copied="showCopyStatus" @error="handleActionError" />
+          <div v-else-if="activeTableTab === 'selection'" class="nicepool-table-view" role="tabpanel">
+            <div class="nicepool-table-pagination">
+              <span>{{ selectionDataTable ? `Selected ${selection.selectedRowIds.length}` : 'No selection' }}</span>
+              <button type="button" :disabled="!selectionDataTable" @click="copySelectionTable">Copy Table</button>
+              <button type="button" disabled>Previous</button>
+              <button type="button" disabled>Next</button>
+            </div>
+            <div v-if="selectionDataTable" class="nicepool-summary-table-scroll" tabindex="0" aria-label="Selection table data">
+              <table aria-label="Selection">
+                <thead><tr><th v-for="(header, headerIndex) in selectionDataTable.headers" :key="headerIndex">{{ header }}</th></tr></thead>
+                <tbody><tr v-for="(rawRow, rowIndex) in selectionDataTable.rows" :key="rowIndex"><td v-for="(value, cellIndex) in rawRow" :key="cellIndex">{{ typeof value === 'number' ? displayStatistic(value) : displaySummaryValue(value) }}</td></tr></tbody>
+              </table>
+            </div>
+            <p v-else class="nicepool-plot-empty" role="status">Select points to populate this table.</p>
+          </div>
           <div v-else class="nicepool-summary-report" role="tabpanel">
           <div class="nicepool-table-pagination">
             <span>Complete plot report</span>
@@ -666,6 +700,6 @@ onBeforeUnmount(() => {
         </div>
       </section>
     </section>
-    <footer class="nicepool-footer" role="status" aria-live="polite">{{ widgetStatus }}</footer>
+    <footer class="nicepool-footer" role="status" aria-live="polite">{{ footerStatus }}</footer>
   </section>
 </template>

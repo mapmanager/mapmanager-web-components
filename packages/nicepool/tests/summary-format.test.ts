@@ -6,6 +6,8 @@ import {
   displayRepresentedRowId,
   formatPlotSummaryToTsv,
   formatRepresentedDataTable,
+  formatSelectedRepresentedDataTable,
+  representedDataTableToTsv,
 } from '../src/plots/summary-format'
 import { summarizePlot } from '../src/plots/summary'
 import { edgeDataset } from './fixtures'
@@ -140,5 +142,24 @@ describe('plot summary export', () => {
 
     expect(table.headers).toEqual(['row_id', 'Time', 'Response', 'Condition'])
     expect(table.rows.map((row) => row[0])).toEqual(['a', 'b', 'c', 'e'])
+  })
+
+  it('builds selection Raw Data from selected represented rows only', () => {
+    const dataset = new DatasetStore(edgeDataset)
+    const state = { ...defaultPlotState(dataset), plotType: 'swarm' as const, yColumn: 'y', groupColumn: 'condition' }
+    const summary = summarizePlot(prepareSwarm(dataset, state))
+
+    expect(formatSelectedRepresentedDataTable(summary, [])).toBeNull()
+    expect(formatSelectedRepresentedDataTable(summary, ['missing'])).toBeNull()
+
+    const table = formatSelectedRepresentedDataTable(summary, ['a', 'c'])
+    expect(table).toEqual({
+      headers: ['row_id', 'condition', 'y', '', 'row_id', 'condition', 'y'],
+      rows: [['a', 'control', 1, '', 'c', 'treated', 5]],
+    })
+    expect(representedDataTableToTsv(table!)).toBe([
+      'row_id\tcondition\ty\t\trow_id\tcondition\ty',
+      'a\tcontrol\t1\t\tc\ttreated\t5',
+    ].join('\n'))
   })
 })

@@ -87,6 +87,30 @@ export function displayRepresentedRowId(rowId: string): string {
 }
 
 /**
+ * Raw Data layout for the current selection only.
+ *
+ * Filters ``summary.representedRows`` to ``selectedRowIds``, then reuses
+ * {@link formatRepresentedDataTable}. Returns ``null`` when nothing is selected
+ * or no selected id appears in the active plot's represented rows.
+ */
+export function formatSelectedRepresentedDataTable(
+  summary: PlotSummary,
+  selectedRowIds: readonly string[],
+  options: RepresentedDataTableOptions = {},
+): RepresentedDataTable | null {
+  if (!selectedRowIds.length) return null
+  const selected = new Set(selectedRowIds)
+  const representedRows = summary.representedRows.filter(({ rowId }) => selected.has(rowId))
+  if (!representedRows.length) return null
+  return formatRepresentedDataTable({ ...summary, representedRows }, options)
+}
+
+/** Serialize a represented-data table to TSV (headers + rows). */
+export function representedDataTableToTsv(table: RepresentedDataTable): string {
+  return [row(table.headers), ...table.rows.map((cells) => row(cells))].join('\n')
+}
+
+/**
  * Build the Raw Data table for the summary panel and TSV copy.
  *
  * Swarm/box/violin use one column block per visual x-axis cluster (group, or
