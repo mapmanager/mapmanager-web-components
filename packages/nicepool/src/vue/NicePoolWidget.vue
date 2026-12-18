@@ -358,7 +358,8 @@ function updateFilter(column: string, value: string): void {
 }
 
 function setLayout(layout: PlotLayout): void { engine.setLayout(layout); refresh(); emit('state-change', getState()) }
-function setActivePlot(index: number): void { engine.setActivePlot(index); refresh(); selectedPresetName.value = ''; emit('state-change', getState()) }
+// Choosing which plot to edit does not change the workspace, so the selected preset name stays.
+function setActivePlot(index: number): void { engine.setActivePlot(index); refresh(); emit('state-change', getState()) }
 function activatePlotFromCell(index: number): void {
   if (index !== engine.state.activePlotIndex) setActivePlot(index)
 }
@@ -382,6 +383,7 @@ function savePreset(): void {
   selectedPresetName.value = name
   persistPresets()
   error.value = null
+  showStatus(`Saved preset '${name}'`)
 }
 
 function applyPreset(name: string): void {
@@ -394,10 +396,12 @@ function applyPreset(name: string): void {
 }
 
 function deletePreset(): void {
-  if (!selectedPresetName.value) return
-  presets.value = presets.value.filter(({ name }) => name !== selectedPresetName.value)
+  const deleted = selectedPresetName.value
+  if (!deleted) return
+  presets.value = presets.value.filter(({ name }) => name !== deleted)
   selectedPresetName.value = ''
   persistPresets()
+  showStatus(`Deleted preset '${deleted}'`)
 }
 
 function setState(next: NicePoolState): void { engine.setState(next); refresh() }
@@ -630,6 +634,10 @@ onBeforeUnmount(() => {
     <div class="nicepool-splitter nicepool-splitter-vertical" role="separator" aria-label="Resize controls" aria-orientation="vertical" tabindex="0" @pointerdown="startResize('vertical', $event)" @keydown="resizeWithKeyboard('vertical', $event)" />
     <section class="nicepool-plot-region">
       <header v-if="state" class="nicepool-preset-bar">
+        <!-- Lucide "panel-left" icon (ISC license), inlined to avoid an icon dependency. -->
+        <button type="button" class="nicepool-icon-button" :aria-pressed="controlsWidth > 0" aria-label="Toggle controls panel" title="Toggle controls panel" @click="setControlsCollapsed(controlsWidth > 0)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" /><path d="M9 3v18" /></svg>
+        </button>
         <label>Preset<select :value="selectedPresetName" @change="applyPreset(($event.target as HTMLSelectElement).value)"><option value="">None</option><option v-for="preset in presets" :key="preset.name" :value="preset.name">{{ preset.name }}</option></select></label>
       </header>
       <main v-if="state" class="nicepool-main nicepool-grid" :class="`nicepool-layout-${state.layout}`">
@@ -700,6 +708,12 @@ onBeforeUnmount(() => {
         </div>
       </section>
     </section>
-    <footer class="nicepool-footer" role="status" aria-live="polite">{{ footerStatus }}</footer>
+    <footer class="nicepool-footer">
+      <span class="nicepool-footer-status" role="status" aria-live="polite">{{ footerStatus }}</span>
+      <!-- Lucide "panel-bottom" icon (ISC license), inlined to avoid an icon dependency. -->
+      <button v-if="state" type="button" class="nicepool-icon-button" :aria-pressed="tablesHeight > 0" aria-label="Toggle tables panel" title="Toggle tables panel" @click="setTablesCollapsed(tablesHeight > 0)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" /><path d="M3 15h18" /></svg>
+      </button>
+    </footer>
   </section>
 </template>

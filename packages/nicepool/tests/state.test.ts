@@ -28,9 +28,12 @@ describe('versioned state contracts', () => {
     expect(state.plots[0]).toMatchObject({
       dataLevel: 'source',
       aggregateStatistic: 'mean',
+      useAbsoluteValue: false,
+      removeValuesThreshold: null,
+      showMean: false,
       showLegend: false,
       legendPosition: 'bottom',
-      showPlotlyToolbar: true,
+      showPlotlyToolbar: false,
       showHover: false,
       showAxes: true,
       showHorizontalGrid: true,

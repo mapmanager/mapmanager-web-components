@@ -265,10 +265,12 @@ test('publishes complete preset collections for user saves, overwrites, and dele
   await savedWorkspace.getByLabel('Name').fill('Host preset')
   await savedWorkspace.getByRole('button', { name: 'Save' }).click()
   await expect(pool.getByLabel('Preset')).toHaveValue('Host preset')
+  await expect(pool.getByRole('status')).toHaveText("Saved preset 'Host preset'")
 
   await layoutSelect(pool).selectOption('1x2')
   await savedWorkspace.getByRole('button', { name: 'Save' }).click()
   await savedWorkspace.getByRole('button', { name: 'Delete' }).click()
+  await expect(pool.getByRole('status')).toHaveText("Deleted preset 'Host preset'")
 
   const events = await pool.evaluate((element) =>
     (element as HTMLElement & { __presetEvents?: Array<Array<{ name: string; state: { layout: string } }>> }).__presetEvents,
@@ -280,4 +282,65 @@ test('publishes complete preset collections for user saves, overwrites, and dele
   expect(events?.[1]).toHaveLength(1)
   expect(events?.[1]?.[0]?.state.layout).toBe('1x2')
   expect(events?.[2]).toEqual([])
+})
+
+test('keeps the applied preset name when another plot cell becomes active', async ({ page }) => {
+  await page.goto('/element-demo.html')
+  const pool = page.locator('nice-pool')
+  await expect(pool.locator('.nicepool-plot .plot-container').first()).toBeVisible()
+  await pool.evaluate((element) => {
+    const nicePool = element as HTMLElement & {
+      getState(): { layout: string; activePlotIndex: number }
+      setNicePoolPresets(presets: unknown[]): void
+      applyNicePoolPreset(name: string): void
+    }
+    const state = nicePool.getState()
+    state.layout = '2x2'
+    state.activePlotIndex = 3
+    nicePool.setNicePoolPresets([{ schemaVersion: 1, name: 'Figure 1', state }])
+    nicePool.applyNicePoolPreset('Figure 1')
+  })
+  await expect(pool.getByLabel('Preset')).toHaveValue('Figure 1')
+
+  await pool.locator('.nicepool-plot-cell').first().click({ position: { x: 5, y: 5 } })
+  await expect.poll(() => pool.evaluate((element) =>
+    (element as HTMLElement & { getState(): { activePlotIndex: number } }).getState().activePlotIndex,
+  )).toBe(0)
+  await expect(pool.getByLabel('Preset')).toHaveValue('Figure 1')
+})
+
+test('toggle buttons collapse and restore panels at their dragged sizes', async ({ page }) => {
+  await page.goto('/element-demo.html')
+  const pool = page.locator('nice-pool')
+  const controls = pool.locator('.nicepool-controls')
+  const tables = pool.getByRole('region', { name: 'Tables', exact: true })
+  const controlsToggle = pool.getByRole('button', { name: 'Toggle controls panel' })
+  const tablesToggle = pool.getByRole('button', { name: 'Toggle tables panel' })
+  const width = () => controls.evaluate((element) => element.getBoundingClientRect().width)
+  const height = () => tables.evaluate((element) => element.getBoundingClientRect().height)
+
+  await expect.poll(width).toBe(520)
+  await expect(controlsToggle).toHaveAttribute('aria-pressed', 'true')
+  // Drag the controls splitter 100px left; the toggle must restore this width.
+  const splitter = pool.getByRole('separator', { name: 'Resize controls' })
+  const box = (await splitter.boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width / 2 - 100, box.y + box.height / 2)
+  await page.mouse.up()
+  await expect.poll(width).toBe(420)
+
+  await controlsToggle.click()
+  await expect.poll(width).toBe(0)
+  await expect(controlsToggle).toHaveAttribute('aria-pressed', 'false')
+  await controlsToggle.click()
+  await expect.poll(width).toBe(420)
+
+  await expect.poll(height).toBe(0)
+  await expect(tablesToggle).toHaveAttribute('aria-pressed', 'false')
+  await tablesToggle.click()
+  await expect.poll(height).toBeGreaterThanOrEqual(220)
+  await expect(tablesToggle).toHaveAttribute('aria-pressed', 'true')
+  await tablesToggle.click()
+  await expect.poll(height).toBe(0)
 })

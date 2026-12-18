@@ -29,7 +29,10 @@ Display fields are also plot state: legend visibility and position, Plotly
 toolbar visibility, combined axis chrome, and horizontal/vertical grid lines.
 They are represented by `showLegend`, `legendPosition`,
 `showPlotlyToolbar`, `showAxes`, `showHorizontalGrid`, and
-`showVerticalGrid`. The default legend position is `bottom`.
+`showVerticalGrid`. The default legend position is `bottom`. New plots start
+with absolute values, the extreme-value filter, the swarm mean, the legend,
+the Plotly toolbar, and hover off; callers that build state with
+`createNicePoolState` or preset definitions override only what they need.
 
 Light/dark theme, splitter positions, controls/tables collapsed state, and the
 open/closed Display options panel are workspace presentation settings rather

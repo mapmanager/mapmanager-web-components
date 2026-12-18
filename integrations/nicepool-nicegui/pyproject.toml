@@ -1,0 +1,35 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "nicepool-nicegui"
+version = "0.1.0"
+description = "NiceGUI adapter for the MapManager NicePool web component"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "GPL-3.0-only" }
+dependencies = [
+  "nicegui>=3.15",
+  "numpy",
+  "pandas",
+]
+
+[dependency-groups]
+dev = [
+  "pytest>=8",
+  "pytest-asyncio",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/nicepool_nicegui"]
+
+# The bundle is gitignored generated output, so it must be force-included.
+[tool.hatch.build.targets.wheel.force-include]
+"src/nicepool_nicegui/static/index.js" = "nicepool_nicegui/static/index.js"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+main_file = ""
