@@ -18,12 +18,28 @@ let boundHost: (HTMLDivElement & {
   removeAllListeners: (name: string) => void
 }) | null = null
 
+/** Free a context now. Browsers keep only a few, and take others' away until garbage collection. */
+function loseContext(context: WebGLRenderingContext): void {
+  context.getExtension('WEBGL_lose_context')?.loseContext()
+}
+
+function glCanvases(): HTMLCanvasElement[] {
+  return [...host.value?.querySelectorAll<HTMLCanvasElement>('canvas.gl-canvas') ?? []]
+}
+
+/** Free the context of a canvas that Plotly no longer shows. */
+function releaseCanvas(canvas: HTMLCanvasElement): void {
+  const context = canvas.getContext('webgl')
+  if (context) loseContext(context)
+}
+
 function detectPointTraceType(): PointTraceType {
   try {
     const canvas = document.createElement('canvas')
-    const context = canvas.getContext('webgl2')
+    const context = (canvas.getContext('webgl2')
       ?? canvas.getContext('webgl')
-      ?? canvas.getContext('experimental-webgl')
+      ?? canvas.getContext('experimental-webgl')) as WebGLRenderingContext | null
+    if (context) loseContext(context)
     return context ? 'scattergl' : 'scatter'
   } catch {
     return 'scatter'
@@ -86,14 +102,18 @@ function resetModifiers(): void {
 async function render(): Promise<void> {
   if (!host.value) return
   plotly ??= (await import('plotly.js-dist-min')).default
+  if (!host.value) return // Removed while Plotly was loading.
   installPlotlyShadowStyles()
   const specification = buildPlotlySpecification(props.data, props.selection, props.theme, pointTraceType)
+  const canvases = glCanvases()
   specificationUpdates += 1
   try {
     await plotly.react(host.value, specification.traces, specification.layout, specification.config)
   } finally {
     specificationUpdates -= 1
   }
+  // Plotly drops these canvases when a plot stops using WebGL, such as scatter to box.
+  canvases.filter((canvas) => !canvas.isConnected).forEach(releaseCanvas)
   const nextHost = host.value as typeof boundHost
   if (boundHost !== nextHost) {
     boundHost?.removeAllListeners('plotly_selected')
@@ -125,7 +145,10 @@ onBeforeUnmount(() => {
   if (pendingClear !== null) clearTimeout(pendingClear)
   boundHost?.removeAllListeners('plotly_selected')
   boundHost?.removeAllListeners('plotly_click')
-  if (host.value) plotly?.purge(host.value)
+  if (!host.value) return
+  const canvases = glCanvases()
+  plotly?.purge(host.value)
+  canvases.forEach(releaseCanvas)
 })
 </script>
 

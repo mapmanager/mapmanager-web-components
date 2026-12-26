@@ -75,6 +75,7 @@
 .nicepool-summary-panel table { width: max-content; min-width: 100%; border-collapse: collapse; white-space: nowrap; }
 .nicepool-summary-panel th, .nicepool-summary-panel td { border: 1px solid var(--np-border); padding: 2px 5px; text-align: right; }
 .nicepool-summary-panel th:first-child, .nicepool-summary-panel th:nth-child(2), .nicepool-summary-panel td:first-child, .nicepool-summary-panel td:nth-child(2) { text-align: left; }
+.nicepool-summary-panel .nicepool-columns-table :is(th, td) { text-align: left; }
 .nicepool-summary-panel thead th { position: sticky; z-index: 1; top: 0; background: var(--np-controls); }
 body.nicepool-resizing { cursor: grabbing; user-select: none; }
 .nicepool-footer { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 22px; box-sizing: border-box; padding: 1px 4px 1px 8px; border-top: 1px solid var(--np-border); overflow: hidden; color: var(--np-muted); background: var(--np-controls); font-size: var(--nicepool-control-font-size); line-height: 1.25; }
@@ -82,6 +83,7 @@ body.nicepool-resizing { cursor: grabbing; user-select: none; }
 .nicepool-icon-button { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; border: 1px solid transparent; border-radius: 4px; background: transparent; color: var(--np-muted); cursor: pointer; }
 .nicepool-icon-button:hover, .nicepool-icon-button:focus-visible { background: var(--np-hover); color: var(--np-text); outline: none; }
 .nicepool-icon-button[aria-pressed="true"] { color: var(--np-active); }
+.nicepool-icon-button:disabled { opacity: .45; cursor: default; }
 .nicepool-icon-button svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .nicepool-controls :is(button, input, select):focus,
 .nicepool-preset-bar select:focus,

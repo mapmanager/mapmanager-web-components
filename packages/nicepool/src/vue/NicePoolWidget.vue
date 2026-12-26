@@ -14,6 +14,7 @@ import {
 import PlotlyView from './PlotlyView.vue'
 import ColumnSelectionTable from './ColumnSelectionTable.vue'
 import NicePoolTable from './NicePoolTable.vue'
+import { columnsTable } from './columnsTable'
 import './widget.css'
 
 const props = withDefaults(defineProps<{ dataset?: DatasetInput; presetStorageKey?: string; theme?: NicePoolTheme; showPresetEditing?: boolean; controlsCollapsed?: boolean; tablesCollapsed?: boolean }>(), {
@@ -51,7 +52,7 @@ const maximumTablesHeight = 900
 const tablesHeight = ref(props.tablesCollapsed ? 0 : defaultTablesHeight)
 const expandedTablesHeight = ref(defaultTablesHeight)
 const transientStatus = ref('')
-const activeTableTab = ref<'data' | 'aggregate' | 'selection' | 'summary'>('data')
+const activeTableTab = ref<'data' | 'columns' | 'aggregate' | 'selection' | 'summary'>('data')
 let stopPointerResize: (() => void) | null = null
 let statusTimeout: ReturnType<typeof setTimeout> | null = null
 
@@ -232,6 +233,11 @@ const availableXColumns = computed(() => {
 })
 const rawTableColumns = computed(() => { revision.value; return preparedPlots.value.length ? engine.dataset.schema : [] })
 const aggregateTableColumns = computed(() => activeAggregate.value?.dataset.schema ?? [])
+const schemaTable = computed(() => columnsTable(rawTableColumns.value))
+/** Chosen tab, or Data while the active plot has no aggregate to show. */
+const visibleTableTab = computed(() => (
+  activeTableTab.value === 'aggregate' && !activeAggregate.value ? 'data' : activeTableTab.value
+))
 
 function emptyPlotMessage(prepared: PreparedPlot): string | null {
   return describeEmptyPlot(prepared.aggregate?.dataset ?? engine.dataset, prepared.data.state, prepared.data)
@@ -638,7 +644,11 @@ onBeforeUnmount(() => {
         <button type="button" class="nicepool-icon-button" :aria-pressed="controlsWidth > 0" aria-label="Toggle controls panel" title="Toggle controls panel" @click="setControlsCollapsed(controlsWidth > 0)">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" /><path d="M9 3v18" /></svg>
         </button>
-        <label>Preset<select :value="selectedPresetName" @change="applyPreset(($event.target as HTMLSelectElement).value)"><option value="">None</option><option v-for="preset in presets" :key="preset.name" :value="preset.name">{{ preset.name }}</option></select></label>
+        <label>Preset<select :value="selectedPresetName" @change="applyPreset(($event.target as HTMLSelectElement).value)"><option v-if="!presets.length" value="">None</option><option v-else-if="!selectedPresetName" value="" disabled hidden>Choose a preset</option><option v-for="preset in presets" :key="preset.name" :value="preset.name">{{ preset.name }}</option></select></label>
+        <!-- Lucide "rotate-ccw" icon (ISC license), inlined to avoid an icon dependency. -->
+        <button type="button" class="nicepool-icon-button" :disabled="!selectedPresetName" aria-label="Restore plots" title="Undo plot changes and restore this preset" @click="applyPreset(selectedPresetName)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /></svg>
+        </button>
       </header>
       <main v-if="state" class="nicepool-main nicepool-grid" :class="`nicepool-layout-${state.layout}`">
         <section v-for="(prepared, index) in preparedPlots" :key="index" class="nicepool-plot-cell" :class="{ 'nicepool-plot-active': index === state.activePlotIndex }" @click="activatePlotFromCell(index)">
@@ -652,14 +662,16 @@ onBeforeUnmount(() => {
       <section v-if="activeSummary" class="nicepool-summary-panel" :class="{ 'nicepool-tables-collapsed': tablesHeight === 0 }" aria-label="Tables">
         <div class="nicepool-summary-content">
           <div class="nicepool-table-tabs" role="tablist" aria-label="NicePool tables">
-            <button type="button" role="tab" :aria-selected="activeTableTab === 'data'" :class="{ 'nicepool-table-tab-active': activeTableTab === 'data' }" @click="activeTableTab = 'data'">Data</button>
-            <button type="button" role="tab" :disabled="!activeAggregate" :aria-selected="activeTableTab === 'aggregate'" :class="{ 'nicepool-table-tab-active': activeTableTab === 'aggregate' }" @click="activeTableTab = 'aggregate'">Aggregate</button>
-            <button type="button" role="tab" :aria-selected="activeTableTab === 'selection'" :class="{ 'nicepool-table-tab-active': activeTableTab === 'selection' }" @click="activeTableTab = 'selection'">Selection</button>
-            <button type="button" role="tab" :aria-selected="activeTableTab === 'summary'" :class="{ 'nicepool-table-tab-active': activeTableTab === 'summary' }" @click="activeTableTab = 'summary'">Plot {{ state!.activePlotIndex + 1 }} summary</button>
+            <button type="button" role="tab" :aria-selected="visibleTableTab === 'data'" :class="{ 'nicepool-table-tab-active': visibleTableTab === 'data' }" @click="activeTableTab = 'data'">Data</button>
+            <button type="button" role="tab" :aria-selected="visibleTableTab === 'columns'" :class="{ 'nicepool-table-tab-active': visibleTableTab === 'columns' }" @click="activeTableTab = 'columns'">Columns</button>
+            <button type="button" role="tab" :disabled="!activeAggregate" :aria-selected="visibleTableTab === 'aggregate'" :class="{ 'nicepool-table-tab-active': visibleTableTab === 'aggregate' }" @click="activeTableTab = 'aggregate'">Aggregate</button>
+            <button type="button" role="tab" :aria-selected="visibleTableTab === 'selection'" :class="{ 'nicepool-table-tab-active': visibleTableTab === 'selection' }" @click="activeTableTab = 'selection'">Selection</button>
+            <button type="button" role="tab" :aria-selected="visibleTableTab === 'summary'" :class="{ 'nicepool-table-tab-active': visibleTableTab === 'summary' }" @click="activeTableTab = 'summary'">Plot {{ state!.activePlotIndex + 1 }} summary</button>
           </div>
-          <NicePoolTable v-if="activeTableTab === 'data'" role="tabpanel" label="Data" :rows="engine.dataset.rows" :columns="rawTableColumns" :row-id-column="engine.dataset.rowIdColumn" @copied="showCopyStatus" @error="handleActionError" />
-          <NicePoolTable v-else-if="activeTableTab === 'aggregate' && activeAggregate" role="tabpanel" :label="`Plot ${state!.activePlotIndex + 1} aggregate`" :rows="activeAggregate.dataset.rows" :columns="aggregateTableColumns" :row-id-column="activeAggregate.dataset.rowIdColumn" @copied="showCopyStatus" @error="handleActionError" />
-          <div v-else-if="activeTableTab === 'selection'" class="nicepool-table-view" role="tabpanel">
+          <NicePoolTable v-if="visibleTableTab === 'data'" role="tabpanel" label="Data" :rows="engine.dataset.rows" :columns="rawTableColumns" :row-id-column="engine.dataset.rowIdColumn" @copied="showCopyStatus" @error="handleActionError" />
+          <NicePoolTable v-else-if="visibleTableTab === 'columns'" class="nicepool-columns-table" role="tabpanel" label="Columns" :rows="schemaTable.rows" :columns="schemaTable.columns" row-id-column="name" @copied="showCopyStatus" @error="handleActionError" />
+          <NicePoolTable v-else-if="visibleTableTab === 'aggregate' && activeAggregate" role="tabpanel" :label="`Plot ${state!.activePlotIndex + 1} aggregate`" :rows="activeAggregate.dataset.rows" :columns="aggregateTableColumns" :row-id-column="activeAggregate.dataset.rowIdColumn" @copied="showCopyStatus" @error="handleActionError" />
+          <div v-else-if="visibleTableTab === 'selection'" class="nicepool-table-view" role="tabpanel">
             <div class="nicepool-table-pagination">
               <span>{{ selectionDataTable ? `Selected ${selection.selectedRowIds.length}` : 'No selection' }}</span>
               <button type="button" :disabled="!selectionDataTable" @click="copySelectionTable">Copy Table</button>

@@ -344,3 +344,136 @@ test('toggle buttons collapse and restore panels at their dragged sizes', async 
   await tablesToggle.click()
   await expect.poll(height).toBe(0)
 })
+
+test('removing the element while a plot is still drawing raises no page error', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.goto('/element-demo.html')
+  await expect(page.locator('nice-pool .nicepool-plot .plot-container')).toBeVisible()
+  await page.evaluate(async () => {
+    for (let round = 0; round < 3; round += 1) {
+      const element = document.createElement('nice-pool') as HTMLElement & { initializeData(...args: unknown[]): void }
+      document.body.append(element)
+      element.initializeData({ rowIdColumn: 'id', rows: [{ id: 'a', x: 1, y: 2 }, { id: 'b', x: 3, y: 4 }] }, [{ name: 'Four', state: { layout: '2x2' } }], 'Four')
+      await Promise.resolve()
+      element.remove()
+    }
+    await new Promise((resolve) => setTimeout(resolve, 500))
+  })
+  expect(errors).toEqual([])
+})
+
+/** Load a small dataset whose schema carries a key NicePool does not declare. */
+async function initializeSmallDataset(pool: Locator, presetNames: string[], defaultPreset: string | null) {
+  await pool.evaluate((element, { presetNames, defaultPreset }) => {
+    const nicePool = element as HTMLElement & { initializeData(...args: unknown[]): void }
+    nicePool.initializeData({
+      rowIdColumn: 'id',
+      schema: [
+        { name: 'id', description: 'Row identity.', type: 'string', axis_label: 'ID' },
+        { name: 'x', description: 'First value.', type: 'number', axis_label: 'X value' },
+        { name: 'y', type: 'number', axis_label: 'Y value' },
+      ],
+      rows: [{ id: 'a', x: 1, y: 2 }, { id: 'b', x: 3, y: 4 }],
+      aggregation: { groupByColumn: 'x', preserveColumns: [] },
+    }, presetNames.map((name) => ({ name, state: { plots: [{ pointSize: 9 }] } })), defaultPreset)
+  }, { presetNames, defaultPreset })
+}
+
+test('Columns tab lists the schema, and the tables panel survives new data', async ({ page }) => {
+  await page.goto('/element-demo.html')
+  const pool = page.locator('nice-pool')
+  await expect(pool.locator('.nicepool-plot .plot-container')).toBeVisible()
+  await initializeSmallDataset(pool, ['Points'], 'Points')
+  await pool.getByRole('button', { name: 'Toggle tables panel' }).click()
+  await expect(pool.getByRole('tab')).toHaveText(['Data', 'Columns', 'Aggregate', 'Selection', 'Plot 1 summary'])
+  await pool.getByRole('tab', { name: 'Columns' }).click()
+  const table = pool.getByRole('table', { name: 'Columns', exact: true })
+  await expect(table.getByRole('columnheader')).toHaveText(['#', 'name', 'type', 'axis_label', 'description'])
+  await expect(table.locator('tbody tr')).toHaveText([/IDRow identity\.$/, /X valueFirst value\.$/, /Y value$/])
+
+  await initializeSmallDataset(pool, ['Points'], 'Points')
+  await expect(pool.getByRole('tab', { name: 'Columns' })).toHaveAttribute('aria-selected', 'true')
+  await expect(table).toBeVisible()
+})
+
+test('Aggregate tab falls back to Data while the active plot has no aggregate', async ({ page }) => {
+  await page.goto('/element-demo.html')
+  const pool = page.locator('nice-pool')
+  await expect(pool.locator('.nicepool-plot .plot-container')).toBeVisible()
+  await initializeSmallDataset(pool, [], null)
+  await pool.getByRole('button', { name: 'Toggle tables panel' }).click()
+  const dataLevel = pool.locator('.nicepool-controls label').filter({ hasText: /^Data level/ }).locator('select')
+  await dataLevel.selectOption('aggregate')
+  await pool.getByRole('tab', { name: 'Aggregate' }).click()
+  await dataLevel.selectOption('source')
+  await expect(pool.getByRole('tab', { name: 'Data', exact: true })).toHaveAttribute('aria-selected', 'true')
+  await expect(pool.getByRole('table', { name: 'Data', exact: true })).toBeVisible()
+  await dataLevel.selectOption('aggregate')
+  await expect(pool.getByRole('tab', { name: 'Aggregate' })).toHaveAttribute('aria-selected', 'true')
+})
+
+test('offers None only without presets, and restores the plots of a preset', async ({ page }) => {
+  await page.goto('/element-demo.html')
+  const pool = page.locator('nice-pool')
+  await expect(pool.locator('.nicepool-plot .plot-container')).toBeVisible()
+  const options = () => pool.getByLabel('Preset').locator('option').allTextContents()
+  const restore = pool.getByRole('button', { name: 'Restore plots' })
+  const pointSize = () => pool.evaluate((element) =>
+    (element as HTMLElement & { getState(): { plots: Array<{ pointSize: number }> } }).getState().plots[0]!.pointSize)
+
+  await initializeSmallDataset(pool, [], null)
+  await expect.poll(options).toEqual(['None'])
+  await expect(restore).toBeDisabled()
+
+  await initializeSmallDataset(pool, ['Points'], null)
+  await expect.poll(options).toEqual(['Choose a preset', 'Points'])
+  await expect(pool.getByLabel('Preset').locator('option').first()).toHaveAttribute('disabled', '')
+  await expect(pool.getByLabel('Preset')).toHaveValue('')
+
+  await initializeSmallDataset(pool, ['Points'], 'Points')
+  await expect.poll(options).toEqual(['Points'])
+  await pool.evaluate((element) => {
+    const nicePool = element as HTMLElement & { getState(): { plots: Array<Record<string, unknown>> }; setState(state: unknown): void }
+    const state = nicePool.getState()
+    state.plots[0] = { ...state.plots[0], pointSize: 20 }
+    nicePool.setState(state)
+  })
+  expect(await pointSize()).toBe(20)
+  await restore.click()
+  expect(await pointSize()).toBe(9)
+  await expect(pool.getByLabel('Preset')).toHaveValue('Points')
+})
+
+test('frees the WebGL contexts of plots that stop using them', async ({ page }) => {
+  await page.goto('/element-demo.html')
+  const pool = page.locator('nice-pool')
+  await expect(pool.locator('.nicepool-plot .plot-container')).toBeVisible()
+  const alive = await pool.evaluate(async (element) => {
+    const contexts = new Set<WebGLRenderingContext>()
+    const original = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...args: unknown[]) {
+      const context = (original as (...values: unknown[]) => unknown).apply(this, args)
+      if (context && String(args[0]).includes('webgl')) contexts.add(context as WebGLRenderingContext)
+      return context
+    } as typeof original
+    const nicePool = element as HTMLElement & {
+      getState(): { layout: string; plots: Array<Record<string, unknown>> }
+      setState(state: unknown): void
+    }
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 300))
+    const counts: number[] = []
+    for (let round = 0; round < 4; round += 1) {
+      for (const [layout, plotType] of [['2x2', 'scatter'], ['1x1', 'box']]) {
+        const state = nicePool.getState()
+        state.layout = layout!
+        state.plots = state.plots.map((plot) => ({ ...plot, plotType, groupColumn: 'condition' }))
+        nicePool.setState(state)
+        await settle()
+      }
+      counts.push([...contexts].filter((context) => !context.isContextLost()).length)
+    }
+    return counts
+  })
+  expect(alive).toEqual([0, 0, 0, 0])
+})

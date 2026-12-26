@@ -49,7 +49,8 @@ the source-level X column is unavailable in the derived table. Histogram and
 cumulative-histogram aggregation are intentionally deferred. Aggregate rows have their own
 stable identities and retain separate source-row membership metadata; changing
 data level clears selection rather than implicitly linking identities. The
-Data table always remains the complete authoritative source table. The
+Data table always remains the complete authoritative source table, and the
+Columns tab lists its column schema. The
 Aggregate and Selection tabs show the active plot's current derived identity
 space, and **Copy Table** copies every in-memory row and column, not only the
 visible pagination page.
