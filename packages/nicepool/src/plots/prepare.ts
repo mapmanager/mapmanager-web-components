@@ -1,10 +1,13 @@
 import { categoryKey, filteredRowIndices, finiteNumber, type DatasetStore } from '../core/dataset'
+import { descriptiveStatistics } from '../core/statistics'
 import { PlotConfigurationError, type NicePoolValue, type PlotState } from '../core/types'
 import type {
   PreparedPlotData,
   PreparedDistributionData,
   PreparedHistogramBin,
   PreparedHistogramData,
+  PreparedLine,
+  PreparedLineData,
   PreparedPoint,
   PreparedScatterData,
   PreparedSwarmData,
@@ -231,10 +234,54 @@ export function prepareHistogram(dataset: DatasetStore, state: PlotState): Prepa
   return Object.freeze({ type: state.plotType, state, axisLabels, points: Object.freeze(points), bins: Object.freeze(bins) })
 }
 
+/** Average Y at each X value, separately for every combination of color and group. */
+export function prepareLine(dataset: DatasetStore, state: PlotState): PreparedLineData {
+  validateColumns(dataset, state)
+  if (!dataset.numericColumns().includes(state.xColumn)) throw new PlotConfigurationError('Line X column must be numeric')
+  const points: (PreparedPoint & { x: number })[] = []
+  const groups = new Map<string, { groupValue: string | null; colorValue: string | null; byX: Map<number, PreparedPoint[]> }>()
+  for (const sourceIndex of filteredRowIndices(dataset, state.preFilters)) {
+    const { row, rowId, groupValue, colorValue } = pointMetadata(dataset, sourceIndex, state.groupColumn, state.colorColumn)
+    const x = transformedNumber(row[state.xColumn], state)
+    const y = transformedNumber(row[state.yColumn], state)
+    if (x === null || y === null) continue
+    if ((state.groupColumn !== null && groupValue === null) || (state.colorColumn !== null && colorValue === null)) continue
+    const point = { rowId, sourceIndex, x, y, groupValue, colorValue }
+    points.push(point)
+    const key = JSON.stringify([colorValue, groupValue])
+    const group = groups.get(key) ?? { groupValue, colorValue, byX: new Map<number, PreparedPoint[]>() }
+    groups.set(key, group)
+    const sameX = group.byX.get(x)
+    if (sameX) sameX.push(point)
+    else group.byX.set(x, [point])
+  }
+  const compare = (column: string | null, left: string | null, right: string | null): number =>
+    column === null || left === null || right === null ? 0 : dataset.compareCategories(column, left, right)
+  const lines: PreparedLine[] = [...groups.values()]
+    .sort((left, right) => compare(state.colorColumn, left.colorValue, right.colorValue)
+      || compare(state.groupColumn, left.groupValue, right.groupValue))
+    .map(({ groupValue, colorValue, byX }) => ({
+      groupValue,
+      colorValue,
+      points: Object.freeze([...byX].sort(([left], [right]) => left - right).map(([x, rows]) => {
+        const { mean, std, sem, count } = descriptiveStatistics(rows.map(({ y }) => y))
+        return { x, mean: mean!, std, sem, count, rowId: rows.length === 1 ? rows[0]!.rowId : null }
+      })),
+    }))
+  return Object.freeze({
+    type: 'line',
+    state,
+    axisLabels: { x: dataset.axisLabel(state.xColumn), y: `${dataset.axisLabel(state.yColumn)} (mean)` },
+    points: Object.freeze(points),
+    lines: Object.freeze(lines),
+  })
+}
+
 /** Dispatch Slice 1 plot preparation without importing Plotly or Vue. */
 export function preparePlotData(dataset: DatasetStore, state: PlotState): PreparedPlotData {
   if (state.plotType === 'swarm') return prepareSwarm(dataset, state)
   if (state.plotType === 'box' || state.plotType === 'violin') return prepareDistribution(dataset, state)
   if (state.plotType === 'histogram' || state.plotType === 'cumulativeHistogram') return prepareHistogram(dataset, state)
+  if (state.plotType === 'line') return prepareLine(dataset, state)
   return prepareScatter(dataset, state)
 }

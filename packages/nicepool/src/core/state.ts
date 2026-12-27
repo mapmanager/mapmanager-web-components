@@ -146,7 +146,7 @@ export function validatePlotState(dataset: DatasetStore, state: PlotState): Plot
   if (!state.preFilters || typeof state.preFilters !== 'object' || Array.isArray(state.preFilters)) {
     throw new StateValidationError('preFilters must be an object')
   }
-  if (!['scatter', 'swarm', 'box', 'violin', 'histogram', 'cumulativeHistogram'].includes(candidate.plotType)) throw new StateValidationError(`Unsupported plot type ${JSON.stringify(candidate.plotType)}`)
+  if (!['scatter', 'swarm', 'box', 'violin', 'histogram', 'cumulativeHistogram', 'line'].includes(candidate.plotType)) throw new StateValidationError(`Unsupported plot type ${JSON.stringify(candidate.plotType)}`)
   if (!['source', 'aggregate'].includes(candidate.dataLevel)) throw new StateValidationError('dataLevel must be source or aggregate')
   if (!['mean', 'median', 'std', 'sem', 'min', 'max', 'cv', 'count', 'first', 'second', 'last'].includes(candidate.aggregateStatistic)) {
     throw new StateValidationError('aggregateStatistic must be mean, median, std, sem, min, max, cv, count, first, second, or last')
@@ -159,6 +159,7 @@ export function validatePlotState(dataset: DatasetStore, state: PlotState): Plot
   requiredColumn(dataset, candidate.yColumn, 'yColumn')
   if (!dataset.numericColumns().includes(candidate.yColumn)) throw new StateValidationError('yColumn must be numeric')
   if (['histogram', 'cumulativeHistogram'].includes(candidate.plotType) && !dataset.numericColumns().includes(candidate.xColumn)) throw new StateValidationError('Histogram xColumn must be numeric')
+  if (candidate.plotType === 'line' && !dataset.numericColumns().includes(candidate.xColumn)) throw new StateValidationError('Line xColumn must be numeric')
   if (candidate.groupColumn !== null) requiredColumn(dataset, candidate.groupColumn, 'groupColumn')
   if (['swarm', 'box', 'violin'].includes(candidate.plotType) && candidate.groupColumn === null) throw new StateValidationError(`${candidate.plotType} requires groupColumn`)
   if (candidate.colorColumn !== null) requiredColumn(dataset, candidate.colorColumn, 'colorColumn')

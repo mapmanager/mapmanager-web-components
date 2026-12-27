@@ -3,7 +3,7 @@ import type { PlotState } from '../core/types'
 import type { PreparedPlotData } from './types'
 
 function requiredColumns(state: PlotState): readonly string[] {
-  if (state.plotType === 'scatter') return [state.xColumn, state.yColumn]
+  if (state.plotType === 'scatter' || state.plotType === 'line') return [state.xColumn, state.yColumn]
   if (state.plotType === 'histogram' || state.plotType === 'cumulativeHistogram') return [state.xColumn]
   return state.groupColumn === null ? [state.yColumn] : [state.groupColumn, state.yColumn]
 }

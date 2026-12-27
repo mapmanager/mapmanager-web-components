@@ -41,7 +41,7 @@ export interface NicePoolSelection {
   selectedRowIds: readonly RowId[]
 }
 
-export type PlotType = 'scatter' | 'swarm' | 'box' | 'violin' | 'histogram' | 'cumulativeHistogram'
+export type PlotType = 'scatter' | 'swarm' | 'box' | 'violin' | 'histogram' | 'cumulativeHistogram' | 'line'
 export type ErrorBarType = 'std' | 'sem'
 export type PlotLayout = '1x1' | '1x2' | '2x1' | '2x2'
 export type LegendPosition = 'bottom' | 'right' | 'top' | 'left'

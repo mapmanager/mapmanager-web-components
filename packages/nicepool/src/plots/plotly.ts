@@ -4,6 +4,7 @@ import type { LegendPosition, NicePoolSelection, NicePoolTheme, RowId } from '..
 import type {
   PreparedDistributionData,
   PreparedHistogramData,
+  PreparedLineData,
   PreparedPlotData,
   PreparedPoint,
   PreparedSwarmData,
@@ -212,6 +213,61 @@ function histogramTraces(data: PreparedHistogramData): Plotly.Data[] {
       } as Plotly.Data))
 }
 
+/** Plotly's default colors, set explicitly so that lines sharing a color value match. */
+const LINE_COLORS = [
+  '#1f77b4', '#ff7f0e', '#2ca02c', '#d62728', '#9467bd', '#8c564b', '#e377c2', '#7f7f7f', '#bcbd22', '#17becf',
+]
+
+function lineTraces(
+  data: PreparedLineData,
+  selection: NicePoolSelection,
+  pointTraceType: PointTraceType,
+): Plotly.Data[] {
+  const { state, lines } = data
+  // One legend entry per color value. It shows or hides every line of that color.
+  const names = [...new Set(lines.map(({ colorValue, groupValue }) => colorValue ?? groupValue ?? 'data'))]
+  const named = new Set<string>()
+  const traces = lines.map(({ colorValue, groupValue, points }) => {
+    const name = colorValue ?? groupValue ?? 'data'
+    const color = LINE_COLORS[names.indexOf(name) % LINE_COLORS.length]!
+    const showlegend = !named.has(name)
+    named.add(name)
+    const label = colorValue !== null && groupValue !== null ? `${colorValue} / ${groupValue}` : name
+    return {
+      type: pointTraceType,
+      mode: 'lines+markers',
+      name,
+      legendgroup: name,
+      showlegend,
+      x: points.map(({ x }) => x),
+      y: points.map(({ mean }) => mean),
+      // Only a point made from a single row can be selected.
+      customdata: points.map(({ rowId }) => rowId),
+      line: { color, width: 2 },
+      marker: { color, size: state.pointSize },
+      ...(state.showErrorBars
+        ? {
+            error_y: {
+              type: 'data',
+              array: points.map((point) => point[state.errorBarType] ?? 0),
+              visible: true,
+              color,
+              thickness: 1,
+              width: 0,
+            },
+          }
+        : {}),
+      ...(state.showHover
+        ? { text: points.map(({ count }) => `n=${count}`), hovertemplate: `${label}<br>x=%{x}<br>mean=%{y}<br>%{text}<extra></extra>` }
+        : { hoverinfo: 'none' }),
+    } as unknown as Plotly.Data
+  })
+  const selectable = lines.flatMap(({ groupValue, colorValue, points }) => points.flatMap(({ x, mean, rowId }) =>
+    rowId === null ? [] : [{ rowId, x, y: mean, groupValue, colorValue, sourceIndex: -1 }]))
+  const overlay = selectedPointOverlay(selectable, selection, state.pointSize, pointTraceType)
+  return overlay ? [...traces, overlay] : traces
+}
+
 function legendLayout(position: LegendPosition): Partial<Plotly.Legend> {
   if (position === 'bottom') return { orientation: 'h', x: 0.5, xanchor: 'center', y: -0.2, yanchor: 'top' }
   if (position === 'top') return { orientation: 'h', x: 0.5, xanchor: 'center', y: 1.08, yanchor: 'bottom' }
@@ -231,6 +287,8 @@ export function buildPlotlySpecification(
     traces = distributionTraces(data, selection)
   } else if (data.type === 'histogram' || data.type === 'cumulativeHistogram') {
     traces = histogramTraces(data)
+  } else if (data.type === 'line') {
+    traces = lineTraces(data, selection, pointTraceType)
   } else {
     // Plotly renders WebGL canvases above SVG traces regardless of trace-array
     // order. Keep raw, summary, and selection point layers in the same renderer
@@ -275,13 +333,16 @@ export function buildPlotlySpecification(
     paper_bgcolor: dark ? '#111827' : '#ffffff',
     plot_bgcolor: dark ? '#111827' : '#ffffff',
     font: { color: dark ? '#e5e7eb' : '#172033' },
-    dragmode: ['scatter', 'swarm', 'box', 'violin'].includes(data.type) ? 'lasso' : 'zoom',
+    dragmode: ['scatter', 'swarm', 'box', 'violin', 'line'].includes(data.type) ? 'lasso' : 'zoom',
     selectionrevision: JSON.stringify(selection.selectedRowIds),
     showlegend: data.state.showLegend,
     // Plotly click events use its point-picking/hover pipeline. Keep that
     // pipeline active and suppress only the visible label at trace level.
     hovermode: 'closest',
-    legend: legendLayout(data.state.legendPosition),
+    legend: data.type === 'line' && data.state.legendPosition === 'bottom'
+      // Pinned to the bottom edge, so it clears the X axis at any plot height.
+      ? { orientation: 'h', x: 0.5, xanchor: 'center', yref: 'container', y: 0, yanchor: 'bottom' }
+      : legendLayout(data.state.legendPosition),
     uirevision: 'nicepool',
     xaxis: categoricalNumericX
       ? {

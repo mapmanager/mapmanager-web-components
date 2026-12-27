@@ -1,5 +1,5 @@
 export * from './core'
-export { prepareDistribution, prepareHistogram, preparePlotData, prepareScatter, prepareSwarm } from './plots/prepare'
+export { prepareDistribution, prepareHistogram, prepareLine, preparePlotData, prepareScatter, prepareSwarm } from './plots/prepare'
 export { buildPlotlySpecification, rowIdsFromPlotlyEvent } from './plots/plotly'
 export { summarizePlot } from './plots/summary'
 export {

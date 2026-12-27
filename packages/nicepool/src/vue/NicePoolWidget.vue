@@ -11,6 +11,7 @@ import {
   formatSelectedRepresentedDataTable,
   representedDataTableToTsv,
 } from '../plots/summary-format'
+import { lineTable } from '../plots/line-table'
 import PlotlyView from './PlotlyView.vue'
 import ColumnSelectionTable from './ColumnSelectionTable.vue'
 import NicePoolTable from './NicePoolTable.vue'
@@ -222,21 +223,29 @@ const availableCategoricalColumns = computed(() => {
 const filterColumns = computed(() => { revision.value; return preparedPlots.value.length ? engine.dataset.preFilterColumns() : [] })
 const isHistogram = computed(() => plotState.value?.plotType === 'histogram' || plotState.value?.plotType === 'cumulativeHistogram')
 const isDistribution = computed(() => plotState.value?.plotType === 'swarm' || plotState.value?.plotType === 'box' || plotState.value?.plotType === 'violin')
-const supportsPointSize = computed(() => plotState.value?.plotType === 'scatter' || plotState.value?.plotType === 'swarm')
+const isLine = computed(() => plotState.value?.plotType === 'line')
+const supportsErrorBars = computed(() => plotState.value?.plotType === 'swarm' || isLine.value)
+const supportsPointSize = computed(() => isLine.value || plotState.value?.plotType === 'scatter' || plotState.value?.plotType === 'swarm')
 const showsQuartiles = computed(() => activeSummary.value?.plotType === 'box' || activeSummary.value?.plotType === 'violin')
 const availableXColumns = computed(() => {
-  if (isHistogram.value) return numericColumns.value
+  if (isHistogram.value || isLine.value) return numericColumns.value
   if (plotState.value?.dataLevel === 'aggregate') {
     return scatterXColumns.value.filter(({ name }) => aggregateSourceColumns.value.has(name))
   }
   return scatterXColumns.value
 })
 const rawTableColumns = computed(() => { revision.value; return preparedPlots.value.length ? engine.dataset.schema : [] })
-const aggregateTableColumns = computed(() => activeAggregate.value?.dataset.schema ?? [])
+/** Table behind the active plot when its points are not source rows. */
+const aggregateTable = computed(() => {
+  const data = activePrepared.value?.data
+  if (data?.type === 'line') return lineTable(data)
+  const dataset = activeAggregate.value?.dataset
+  return dataset ? { columns: dataset.schema, rows: dataset.rows, rowIdColumn: dataset.rowIdColumn } : null
+})
 const schemaTable = computed(() => columnsTable(rawTableColumns.value))
 /** Chosen tab, or Data while the active plot has no aggregate to show. */
 const visibleTableTab = computed(() => (
-  activeTableTab.value === 'aggregate' && !activeAggregate.value ? 'data' : activeTableTab.value
+  activeTableTab.value === 'aggregate' && !aggregateTable.value ? 'data' : activeTableTab.value
 ))
 
 function emptyPlotMessage(prepared: PreparedPlot): string | null {
@@ -337,13 +346,14 @@ function changeDataLevel(dataLevel: DataLevel): void {
 
 function changePlotType(plotType: PlotState['plotType']): void {
   const requiresGroup = ['swarm', 'box', 'violin'].includes(plotType)
-  const histogram = ['histogram', 'cumulativeHistogram'].includes(plotType)
+  // These need a numeric X column, and start without a group.
+  const numericX = ['histogram', 'cumulativeHistogram', 'line'].includes(plotType)
   const groupColumn = requiresGroup && plotState.value?.groupColumn === null
     ? availableCategoricalColumns.value[0]?.name ?? null
-    : histogram
+    : numericX
       ? null
       : plotState.value?.groupColumn
-  const xColumn = histogram && plotState.value && !numericColumns.value.some(({ name }) => name === plotState.value?.xColumn)
+  const xColumn = numericX && plotState.value && !numericColumns.value.some(({ name }) => name === plotState.value?.xColumn)
     ? numericColumns.value[0]?.name ?? plotState.value.xColumn
     : plotState.value?.xColumn
   const supportsAggregate = ['scatter', 'swarm', 'box', 'violin'].includes(plotType)
@@ -589,7 +599,7 @@ onBeforeUnmount(() => {
         </select></label>
       </fieldset>
       <label>Plot type<select :value="plotState.plotType" @change="changePlotType(($event.target as HTMLSelectElement).value as PlotState['plotType'])">
-        <option value="scatter">Scatter</option><option value="swarm">Swarm</option><option value="box">Box</option><option value="violin">Violin</option><option value="histogram">Histogram</option><option value="cumulativeHistogram">Cumulative histogram</option>
+        <option value="scatter">Scatter</option><option value="line">Line</option><option value="swarm">Swarm</option><option value="box">Box</option><option value="violin">Violin</option><option value="histogram">Histogram</option><option value="cumulativeHistogram">Cumulative histogram</option>
       </select></label>
       <div class="nicepool-control-row">
         <label :class="{ 'nicepool-control-disabled': !engine.dataset.aggregation || !['scatter', 'swarm', 'box', 'violin'].includes(plotState.plotType) }">Data level<select :value="plotState.dataLevel" :disabled="!engine.dataset.aggregation || !['scatter', 'swarm', 'box', 'violin'].includes(plotState.plotType)" @change="changeDataLevel(($event.target as HTMLSelectElement).value as DataLevel)">
@@ -612,7 +622,7 @@ onBeforeUnmount(() => {
       <div class="nicepool-control-group">
         <label :class="{ 'nicepool-control-disabled': !isDistribution }"><span>Raw points</span><input type="checkbox" :disabled="!isDistribution" :checked="plotState.showRaw" @change="updatePlotState({ showRaw: ($event.target as HTMLInputElement).checked })" /></label>
         <label :class="{ 'nicepool-control-disabled': plotState.plotType !== 'swarm' }"><span>Show mean</span><input type="checkbox" :disabled="plotState.plotType !== 'swarm'" :checked="plotState.showMean" @change="updatePlotState({ showMean: ($event.target as HTMLInputElement).checked })" /></label>
-        <label :class="{ 'nicepool-control-disabled': plotState.plotType !== 'swarm' }">Error type<span class="nicepool-inline-option"><input type="checkbox" aria-label="Show error bars" :disabled="plotState.plotType !== 'swarm'" :checked="plotState.showErrorBars" @change="updatePlotState({ showErrorBars: ($event.target as HTMLInputElement).checked })" /><select aria-label="Error type" :disabled="plotState.plotType !== 'swarm' || !plotState.showErrorBars" :value="plotState.errorBarType" @change="updatePlotState({ errorBarType: ($event.target as HTMLSelectElement).value as PlotState['errorBarType'] })">
+        <label :class="{ 'nicepool-control-disabled': !supportsErrorBars }">Error type<span class="nicepool-inline-option"><input type="checkbox" aria-label="Show error bars" :disabled="!supportsErrorBars" :checked="plotState.showErrorBars" @change="updatePlotState({ showErrorBars: ($event.target as HTMLInputElement).checked })" /><select aria-label="Error type" :disabled="!supportsErrorBars || !plotState.showErrorBars" :value="plotState.errorBarType" @change="updatePlotState({ errorBarType: ($event.target as HTMLSelectElement).value as PlotState['errorBarType'] })">
           <option value="sem">Standard error (SE)</option><option value="std">Standard deviation (SD)</option>
         </select></span></label>
       </div>
@@ -664,13 +674,13 @@ onBeforeUnmount(() => {
           <div class="nicepool-table-tabs" role="tablist" aria-label="NicePool tables">
             <button type="button" role="tab" :aria-selected="visibleTableTab === 'data'" :class="{ 'nicepool-table-tab-active': visibleTableTab === 'data' }" @click="activeTableTab = 'data'">Data</button>
             <button type="button" role="tab" :aria-selected="visibleTableTab === 'columns'" :class="{ 'nicepool-table-tab-active': visibleTableTab === 'columns' }" @click="activeTableTab = 'columns'">Columns</button>
-            <button type="button" role="tab" :disabled="!activeAggregate" :aria-selected="visibleTableTab === 'aggregate'" :class="{ 'nicepool-table-tab-active': visibleTableTab === 'aggregate' }" @click="activeTableTab = 'aggregate'">Aggregate</button>
+            <button type="button" role="tab" :disabled="!aggregateTable" :aria-selected="visibleTableTab === 'aggregate'" :class="{ 'nicepool-table-tab-active': visibleTableTab === 'aggregate' }" @click="activeTableTab = 'aggregate'">Aggregate</button>
             <button type="button" role="tab" :aria-selected="visibleTableTab === 'selection'" :class="{ 'nicepool-table-tab-active': visibleTableTab === 'selection' }" @click="activeTableTab = 'selection'">Selection</button>
             <button type="button" role="tab" :aria-selected="visibleTableTab === 'summary'" :class="{ 'nicepool-table-tab-active': visibleTableTab === 'summary' }" @click="activeTableTab = 'summary'">Plot {{ state!.activePlotIndex + 1 }} summary</button>
           </div>
           <NicePoolTable v-if="visibleTableTab === 'data'" role="tabpanel" label="Data" :rows="engine.dataset.rows" :columns="rawTableColumns" :row-id-column="engine.dataset.rowIdColumn" @copied="showCopyStatus" @error="handleActionError" />
           <NicePoolTable v-else-if="visibleTableTab === 'columns'" class="nicepool-columns-table" role="tabpanel" label="Columns" :rows="schemaTable.rows" :columns="schemaTable.columns" row-id-column="name" @copied="showCopyStatus" @error="handleActionError" />
-          <NicePoolTable v-else-if="visibleTableTab === 'aggregate' && activeAggregate" role="tabpanel" :label="`Plot ${state!.activePlotIndex + 1} aggregate`" :rows="activeAggregate.dataset.rows" :columns="aggregateTableColumns" :row-id-column="activeAggregate.dataset.rowIdColumn" @copied="showCopyStatus" @error="handleActionError" />
+          <NicePoolTable v-else-if="visibleTableTab === 'aggregate' && aggregateTable" role="tabpanel" :label="`Plot ${state!.activePlotIndex + 1} aggregate`" :rows="aggregateTable.rows" :columns="aggregateTable.columns" :row-id-column="aggregateTable.rowIdColumn" @copied="showCopyStatus" @error="handleActionError" />
           <div v-else-if="visibleTableTab === 'selection'" class="nicepool-table-view" role="tabpanel">
             <div class="nicepool-table-pagination">
               <span>{{ selectionDataTable ? `Selected ${selection.selectedRowIds.length}` : 'No selection' }}</span>

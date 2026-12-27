@@ -477,3 +477,46 @@ test('frees the WebGL contexts of plots that stop using them', async ({ page }) 
   })
   expect(alive).toEqual([0, 0, 0, 0])
 })
+
+test('draws one line per color from the plot type list, and tabulates its means', async ({ page }) => {
+  await page.goto('/element-demo.html')
+  const pool = page.locator('nice-pool')
+  await pool.evaluate((element) => {
+    const nicePool = element as HTMLElement & {
+      setData(input: unknown): void
+      setTablesCollapsed(collapsed: boolean): void
+      setControlsCollapsed(collapsed: boolean): void
+    }
+    nicePool.setData({
+      rowIdColumn: 'id',
+      rows: ['a', 'b'].flatMap((cell, index) => ['axon', 'dendrite'].flatMap((part) => [10, 20].map((radius) => (
+        { id: `${cell}-${part}-${radius}`, radius, count: radius + index * 2, cell, part }
+      )))),
+    })
+    nicePool.setControlsCollapsed(false)
+    nicePool.setTablesCollapsed(false)
+  })
+  const plotType = pool.getByLabel('Plot type')
+  await plotType.selectOption('line')
+  await expect(pool.getByRole('tab', { name: 'Aggregate' })).toBeEnabled()
+
+  const traces = () => pool.evaluate((element) => {
+    const plot = element.shadowRoot!.querySelector('.js-plotly-plot') as HTMLElement & { data: Array<{ name: string; y: number[] }> }
+    return plot.data.map(({ name, y }) => [name, [...y]])
+  })
+  await expect.poll(traces).toEqual([['data', [11, 21]]])
+  await pool.evaluate((element) => {
+    const nicePool = element as HTMLElement & { getState(): { plots: Record<string, unknown>[] }; setState(state: unknown): void }
+    const state = nicePool.getState()
+    state.plots[0] = { ...state.plots[0], colorColumn: 'part', showErrorBars: true }
+    nicePool.setState(state)
+  })
+  await expect.poll(traces).toEqual([['axon', [11, 21]], ['dendrite', [11, 21]]])
+
+  await pool.getByRole('tab', { name: 'Aggregate' }).click()
+  const table = pool.getByRole('table', { name: 'Plot 1 aggregate' })
+  await expect(table.getByRole('columnheader', { name: 'dendrite mean' })).toHaveCount(1)
+  await expect(table.getByRole('row').nth(1)).toHaveText(['1', '10', '11', '1', '2', '11', '1', '2'].join(''))
+  await plotType.selectOption('scatter')
+  await expect(pool.getByRole('tab', { name: 'Aggregate' })).toBeDisabled()
+})

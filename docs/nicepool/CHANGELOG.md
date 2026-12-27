@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added a **Line** plot type (`plotType: 'line'`). It averages Y at each numeric X
+  and draws one line per **Color by** and **Group** value, with optional SE or SD
+  bars. Its Aggregate tab lists the plotted means. Existing plot types and settings
+  are unchanged. Earlier versions reject presets that use `line`.
 - Added a **Columns** tab to the tables panel. It lists the dataset's column
   schema, one row per column, with every key the caller supplied.
 - Added a button beside the preset list that restores the chosen preset's plots.

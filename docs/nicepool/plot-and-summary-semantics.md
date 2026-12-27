@@ -33,6 +33,21 @@ with counts and cumulative proportions.
 With `Color by = None`, scatter renders one series and one overall aggregate
 summary. NicePool never applies a hidden default color grouping.
 
+## Line vocabulary
+
+- **X column** must be numeric. Rows with the same X are averaged.
+- **Y column** supplies the numeric values. Rows without one are left out, not
+  counted as zero.
+- **Color by** draws one line per value, each with one legend entry. Clicking the
+  entry shows or hides the line.
+- **Group** splits lines further. They keep the color of their **Color by** value.
+  Grouping by a subject column draws one line per subject.
+- **Error type** adds the SE or SD at each point. A single row has none.
+
+A line always reads source rows, so **Data level** does not apply. The Aggregate tab
+holds one row per X, with the mean, error and count of every line. The summary
+describes the source rows. A point can be selected only when it stands for one row.
+
 ## Swarm vocabulary
 
 - **Group** determines the categorical X-axis positions.
@@ -64,7 +79,7 @@ rows retain stable IDs so it can be added without changing the data contract.
 
 Absolute value transformation and the extreme-value threshold apply during
 plot preparation without mutating the authoritative table. Point size applies
-to scatter and swarm raw points. Swarm can independently show raw points, its
+to scatter and swarm raw points, and to line markers. Swarm can independently show raw points, its
 mean marker, and one error-bar type: standard deviation (SD) or standard error
 (SE). Plot types that do not render points will omit the point-size control when
 they are introduced.
