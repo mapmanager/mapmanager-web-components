@@ -501,8 +501,9 @@ test('draws one line per color from the plot type list, and tabulates its means'
   await expect(pool.getByRole('tab', { name: 'Aggregate' })).toBeEnabled()
 
   const traces = () => pool.evaluate((element) => {
-    const plot = element.shadowRoot!.querySelector('.js-plotly-plot') as HTMLElement & { data: Array<{ name: string; y: number[] }> }
-    return plot.data.map(({ name, y }) => [name, [...y]])
+    const plot = element.shadowRoot!.querySelector('.js-plotly-plot') as (HTMLElement & { data?: Array<{ name: string; y: number[] }> }) | null
+    // Not drawn yet on a slow machine: return nothing, so the poll tries again.
+    return plot?.data?.map(({ name, y }) => [name, [...y]]) ?? []
   })
   await expect.poll(traces).toEqual([['data', [11, 21]]])
   await pool.evaluate((element) => {
