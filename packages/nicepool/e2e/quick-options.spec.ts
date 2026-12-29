@@ -263,7 +263,7 @@ test('the axis title stays below tilted number labels in small line plots with a
   const pool = await openPool(page, 'Line')
   await pool.evaluate((element) => {
     const target = element as Pool & { setControlsCollapsed(collapsed: boolean): void }
-    target.style.width = '420px'
+    target.style.width = '300px' // Narrow enough to tilt the labels in any font.
     target.style.height = '660px'
     target.setControlsCollapsed(true)
     const rows = ['monkey', 'mouse'].flatMap((g) => Array.from({ length: 60 }, (_, k) => ({ id: `${g}${k}`, g, x: k * 30, y: k % 9 })))
