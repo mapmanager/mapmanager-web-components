@@ -291,3 +291,24 @@ test('the axis title stays below the labels when a box plot replaces a line plot
       .filter((label) => label.left < title.right && title.left < label.right && label.bottom > title.top + 1).length
   })).toBe(0)
 })
+
+test('the Y axis title stays left of long number labels in small plots', async ({ page }) => {
+  const pool = await openPool(page, 'Box')
+  await pool.evaluate((element) => {
+    const target = element as Pool & { setControlsCollapsed(collapsed: boolean): void }
+    target.style.width = '490px'
+    target.style.height = '620px'
+    target.setControlsCollapsed(true)
+    const rows = ['Apical', 'Axon'].flatMap((g) => Array.from({ length: 20 }, (_, k) => ({ id: `${g}${k}`, g, y: k * 12e6 })))
+    const schema = [['id', 'string'], ['g', 'string'], ['y', 'number']]
+      .map(([name, type]) => ({ name, type, axis_label: name === 'y' ? '3D hull volume (µm³)' : name }))
+    const box = { plotType: 'box', groupColumn: 'g', yColumn: 'y', showLegend: false }
+    target.initializeData({ rows, schema, rowIdColumn: 'id' },
+      [{ name: 'Grid', state: { layout: '2x2', plots: [box, box, box, box] } }], 'Grid')
+  })
+  await expect(pool.locator('.nicepool-plot .ytitle')).toHaveCount(4)
+  const plot = pool.locator('.nicepool-plot').first()
+  await expect(plot.locator('.ytick text').last()).toHaveText(/00M$/)
+  await expect.poll(() => plot.evaluate((element) => Math.min(...[...element.querySelectorAll('.ytick text')]
+    .map((label) => label.getBoundingClientRect().left)) - element.querySelector('.ytitle')!.getBoundingClientRect().right)).toBeGreaterThan(4)
+})
