@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { DatasetStore, defaultPlotState } from '../src/core'
-import { prepareDistribution, prepareHistogram, prepareScatter, prepareSwarm } from '../src/plots/prepare'
+import { preparePlotData, prepareDistribution, prepareHistogram, prepareScatter, prepareSwarm } from '../src/plots/prepare'
 import { buildPlotlySpecification, rowIdsFromPlotlyEvent } from '../src/plots/plotly'
 import { summarizePlot } from '../src/plots/summary'
 import { edgeDataset } from './fixtures'
@@ -406,6 +406,18 @@ describe('plot preparation and summaries', () => {
     expect(specification.layout.legend).toMatchObject({ xanchor: 'right', orientation: 'v' })
     expect(specification.layout.xaxis).toMatchObject({ showline: false, showticklabels: false, showgrid: true })
     expect(specification.layout.yaxis).toMatchObject({ showline: false, showticklabels: false, showgrid: false })
+  })
+
+  it('makes room for X labels, so the axis title stays below them', () => {
+    const dataset = new DatasetStore(edgeDataset)
+    const state = { ...defaultPlotState(dataset), xColumn: 'x', yColumn: 'y', groupColumn: dataset.categoricalColumns()[0]! }
+    const none = { primaryRowId: null, selectedRowIds: [] }
+    for (const plotType of ['swarm', 'box', 'violin'] as const) {
+      const { layout } = buildPlotlySpecification(preparePlotData(dataset, { ...state, plotType }), none, 'dark', 'scatter')
+      expect(layout.xaxis?.automargin).toBe(true)
+    }
+    const { layout } = buildPlotlySpecification(prepareScatter(dataset, state), none, 'dark', 'scatter')
+    expect(layout.xaxis?.automargin).toBe(true)
   })
 
   it('keeps click hit-testing active when visible hover labels are disabled', () => {

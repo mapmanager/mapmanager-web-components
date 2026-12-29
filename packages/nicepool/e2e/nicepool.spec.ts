@@ -207,7 +207,7 @@ test('organizes controls and labels summary dimensions from plot state', async (
     return [...details.querySelectorAll('label')].map((label) => label.textContent?.trim())
   })
   expect(displayControls).toContain('Point size')
-  expect(displayControls).toContain('Histogram bins')
+  expect(displayControls).toContain('Raw points')
 
   const categoryAlignment = await pool.evaluate((element) => {
     const root = element.shadowRoot!

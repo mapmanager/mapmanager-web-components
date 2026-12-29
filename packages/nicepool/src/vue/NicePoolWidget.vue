@@ -13,9 +13,11 @@ import {
 } from '../plots/summary-format'
 import { lineTable } from '../plots/line-table'
 import PlotlyView from './PlotlyView.vue'
+import PlotOptions from './PlotOptions.vue'
 import ColumnSelectionTable from './ColumnSelectionTable.vue'
 import NicePoolTable from './NicePoolTable.vue'
 import { columnsTable } from './columnsTable'
+import { copyPng, downloadBlob } from './plotImage'
 import './widget.css'
 
 const props = withDefaults(defineProps<{ dataset?: DatasetInput; presetStorageKey?: string; theme?: NicePoolTheme; showPresetEditing?: boolean; controlsCollapsed?: boolean; tablesCollapsed?: boolean }>(), {
@@ -54,6 +56,12 @@ const tablesHeight = ref(props.tablesCollapsed ? 0 : defaultTablesHeight)
 const expandedTablesHeight = ref(defaultTablesHeight)
 const transientStatus = ref('')
 const activeTableTab = ref<'data' | 'columns' | 'aggregate' | 'selection' | 'summary'>('data')
+/** Whether plot options changed by the user also apply to the other visible plots. */
+const applyToAll = ref(false)
+const quickOptionsOpen = ref(false)
+const quickOptionsButton = ref<HTMLButtonElement | null>(null)
+/** Rendered plots by plot index. */
+const plotViews: (InstanceType<typeof PlotlyView> | null)[] = []
 let stopPointerResize: (() => void) | null = null
 let statusTimeout: ReturnType<typeof setTimeout> | null = null
 
@@ -224,8 +232,6 @@ const filterColumns = computed(() => { revision.value; return preparedPlots.valu
 const isHistogram = computed(() => plotState.value?.plotType === 'histogram' || plotState.value?.plotType === 'cumulativeHistogram')
 const isDistribution = computed(() => plotState.value?.plotType === 'swarm' || plotState.value?.plotType === 'box' || plotState.value?.plotType === 'violin')
 const isLine = computed(() => plotState.value?.plotType === 'line')
-const supportsErrorBars = computed(() => plotState.value?.plotType === 'swarm' || isLine.value)
-const supportsPointSize = computed(() => isLine.value || plotState.value?.plotType === 'scatter' || plotState.value?.plotType === 'swarm')
 const showsQuartiles = computed(() => activeSummary.value?.plotType === 'box' || activeSummary.value?.plotType === 'violin')
 const availableXColumns = computed(() => {
   if (isHistogram.value || isLine.value) return numericColumns.value
@@ -318,6 +324,16 @@ function replaceData(input: DatasetInput): void {
 function updatePlotState(patch: Partial<PlotState>): void {
   if (!plotState.value) return
   engine.setPlotState({ ...plotState.value, ...patch })
+  refresh()
+  emit('state-change', getState())
+}
+
+/** Change plot options of the active plot, or of every visible plot at once. */
+function updatePlotOptions(patch: Partial<PlotState>): void {
+  if (!applyToAll.value) { updatePlotState(patch); return }
+  const visible = visiblePlotCount(engine.state.layout)
+  const plots = engine.state.plots.map((plot, index) => index < visible ? { ...plot, ...patch } : plot)
+  engine.setState({ ...engine.state, plots: plots as unknown as NicePoolState['plots'] })
   refresh()
   emit('state-change', getState())
 }
@@ -437,6 +453,11 @@ function clearSelection(userInitiated = false): void {
 function handleGlobalKeydown(event: KeyboardEvent): void {
   if (event.key !== 'Escape' || !state.value) return
   event.preventDefault()
+  if (quickOptionsOpen.value) {
+    quickOptionsOpen.value = false
+    quickOptionsButton.value?.focus()
+    return
+  }
   clearSelection(true)
 }
 function getSelection(): NicePoolSelection { return engine.selection }
@@ -454,6 +475,33 @@ async function copySummary(): Promise<void> {
   } catch (reason) {
     showStatus('Copy failed')
     error.value = reason instanceof Error ? reason.message : String(reason)
+  }
+}
+
+/** PNG image of the active plot, as shown. */
+async function activePlotPng(): Promise<Blob> {
+  const view = plotViews[engine.state.activePlotIndex]
+  if (!view) throw new Error('The plot is not drawn yet')
+  return view.toPng()
+}
+
+async function copyPlotImage(): Promise<void> {
+  const name = `Plot ${engine.state.activePlotIndex + 1}`
+  try {
+    await copyPng(activePlotPng())
+    showStatus(`Copied ${name} image`)
+  } catch {
+    showStatus('Copy failed')
+  }
+}
+
+async function savePlotImage(): Promise<void> {
+  const number = engine.state.activePlotIndex + 1
+  try {
+    downloadBlob(await activePlotPng(), `nicepool-plot-${number}.png`)
+    showStatus(`Saved Plot ${number} image`)
+  } catch {
+    showStatus('Save failed')
   }
 }
 
@@ -619,33 +667,14 @@ onBeforeUnmount(() => {
       </div>
       <label><span>Absolute values</span><input type="checkbox" :checked="plotState.useAbsoluteValue" @change="updatePlotState({ useAbsoluteValue: ($event.target as HTMLInputElement).checked })" /></label>
       <label>Keep within ±<span class="nicepool-inline-option"><input type="checkbox" aria-label="Exclude extreme values" :checked="plotState.removeValuesThreshold !== null" @change="updatePlotState({ removeValuesThreshold: ($event.target as HTMLInputElement).checked ? 10 : null })" /><input type="number" min="0" step="0.5" aria-label="Extreme-value threshold" :disabled="plotState.removeValuesThreshold === null" :value="plotState.removeValuesThreshold ?? 10" @change="updatePlotState({ removeValuesThreshold: Number(($event.target as HTMLInputElement).value) })" /></span></label>
-      <div class="nicepool-control-group">
-        <label :class="{ 'nicepool-control-disabled': !isDistribution }"><span>Raw points</span><input type="checkbox" :disabled="!isDistribution" :checked="plotState.showRaw" @change="updatePlotState({ showRaw: ($event.target as HTMLInputElement).checked })" /></label>
-        <label :class="{ 'nicepool-control-disabled': plotState.plotType !== 'swarm' }"><span>Show mean</span><input type="checkbox" :disabled="plotState.plotType !== 'swarm'" :checked="plotState.showMean" @change="updatePlotState({ showMean: ($event.target as HTMLInputElement).checked })" /></label>
-        <label :class="{ 'nicepool-control-disabled': !supportsErrorBars }">Error type<span class="nicepool-inline-option"><input type="checkbox" aria-label="Show error bars" :disabled="!supportsErrorBars" :checked="plotState.showErrorBars" @change="updatePlotState({ showErrorBars: ($event.target as HTMLInputElement).checked })" /><select aria-label="Error type" :disabled="!supportsErrorBars || !plotState.showErrorBars" :value="plotState.errorBarType" @change="updatePlotState({ errorBarType: ($event.target as HTMLSelectElement).value as PlotState['errorBarType'] })">
-          <option value="sem">Standard error (SE)</option><option value="std">Standard deviation (SD)</option>
-        </select></span></label>
-      </div>
       <details class="nicepool-display-options">
-        <summary><span aria-hidden="true">☰</span> Display options</summary>
-        <div class="nicepool-display-options-panel">
-          <label :class="{ 'nicepool-control-disabled': !supportsPointSize }">Point size<input type="number" min="1" max="30" step="1" :disabled="!supportsPointSize" :value="plotState.pointSize" @change="updatePlotState({ pointSize: Number(($event.target as HTMLInputElement).value) })" /></label>
-          <label :class="{ 'nicepool-control-disabled': !isHistogram }">Histogram bins<input type="number" min="1" max="200" step="1" :disabled="!isHistogram" :value="plotState.histogramBins" @change="updatePlotState({ histogramBins: Number(($event.target as HTMLInputElement).value) })" /></label>
-          <label>Legend position<span class="nicepool-inline-option"><input type="checkbox" aria-label="Show legend" :checked="plotState.showLegend" @change="updatePlotState({ showLegend: ($event.target as HTMLInputElement).checked })" /><select aria-label="Legend position" :disabled="!plotState.showLegend" :value="plotState.legendPosition" @change="updatePlotState({ legendPosition: ($event.target as HTMLSelectElement).value as PlotState['legendPosition'] })">
-            <option value="bottom">Bottom</option><option value="right">Right</option><option value="top">Top</option><option value="left">Left</option>
-          </select></span></label>
-          <label><span>Plotly toolbar</span><input type="checkbox" :checked="plotState.showPlotlyToolbar" @change="updatePlotState({ showPlotlyToolbar: ($event.target as HTMLInputElement).checked })" /></label>
-          <label><span>Hover</span><input type="checkbox" :checked="plotState.showHover" @change="updatePlotState({ showHover: ($event.target as HTMLInputElement).checked })" /></label>
-          <label><span>Axes</span><input type="checkbox" :checked="plotState.showAxes" @change="updatePlotState({ showAxes: ($event.target as HTMLInputElement).checked })" /></label>
-          <label><span>Horizontal grid</span><input type="checkbox" :checked="plotState.showHorizontalGrid" @change="updatePlotState({ showHorizontalGrid: ($event.target as HTMLInputElement).checked })" /></label>
-          <label><span>Vertical grid</span><input type="checkbox" :checked="plotState.showVerticalGrid" @change="updatePlotState({ showVerticalGrid: ($event.target as HTMLInputElement).checked })" /></label>
-        </div>
+        <summary><span aria-hidden="true">☰</span> Plot options</summary>
+        <PlotOptions v-model:apply-to-all="applyToAll" :plot-state="plotState" @change="updatePlotOptions" />
       </details>
       <fieldset v-if="presetEditingVisible"><legend>Saved workspace</legend>
         <label>Name<input v-model="presetName" type="text" placeholder="Preset name" /></label>
         <div class="nicepool-control-row"><button type="button" @click="savePreset">Save</button><button type="button" :disabled="!selectedPresetName" @click="deletePreset">Delete</button></div>
       </fieldset>
-      <button type="button" @click="clearSelection(true)">Clear selection (esc)</button>
     </aside>
     <div class="nicepool-splitter nicepool-splitter-vertical" role="separator" aria-label="Resize controls" aria-orientation="vertical" tabindex="0" @pointerdown="startResize('vertical', $event)" @keydown="resizeWithKeyboard('vertical', $event)" />
     <section class="nicepool-plot-region">
@@ -659,10 +688,22 @@ onBeforeUnmount(() => {
         <button type="button" class="nicepool-icon-button" :disabled="!selectedPresetName" aria-label="Restore plots" title="Undo plot changes and restore this preset" @click="applyPreset(selectedPresetName)">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /></svg>
         </button>
+        <!-- Lucide "sliders-horizontal" icon (ISC license), inlined to avoid an icon dependency. -->
+        <button ref="quickOptionsButton" type="button" class="nicepool-icon-button" :aria-pressed="quickOptionsOpen" aria-label="Quick options" title="Quick options" @click="quickOptionsOpen = !quickOptionsOpen">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4" /></svg>
+        </button>
       </header>
+      <section v-if="quickOptionsOpen && state && plotState" class="nicepool-quick-options" aria-label="Quick options">
+        <header>
+          <h3>Plot {{ state.activePlotIndex + 1 }}</h3>
+          <button type="button" title="Copy this plot to the clipboard as an image" @click="copyPlotImage">Copy</button>
+          <button type="button" title="Save this plot as a PNG image" @click="savePlotImage">Save PNG</button>
+        </header>
+        <PlotOptions v-model:apply-to-all="applyToAll" :plot-state="plotState" @change="updatePlotOptions" />
+      </section>
       <main v-if="state" class="nicepool-main nicepool-grid" :class="`nicepool-layout-${state.layout}`">
         <section v-for="(prepared, index) in preparedPlots" :key="index" class="nicepool-plot-cell" :class="{ 'nicepool-plot-active': index === state.activePlotIndex }" @click="activatePlotFromCell(index)">
-          <PlotlyView :data="prepared.data" :selection="selection" :theme="activeTheme" @selection="selectRows" />
+          <PlotlyView :ref="(view) => { plotViews[index] = view as InstanceType<typeof PlotlyView> | null }" :data="prepared.data" :selection="selection" :theme="activeTheme" @selection="selectRows" />
           <p v-if="emptyPlotMessage(prepared)" class="nicepool-plot-empty" role="status">{{ emptyPlotMessage(prepared) }}</p>
         </section>
         <p v-if="error" class="nicepool-error">{{ error }}</p>
@@ -731,7 +772,7 @@ onBeforeUnmount(() => {
       </section>
     </section>
     <footer class="nicepool-footer">
-      <span class="nicepool-footer-status" role="status" aria-live="polite">{{ footerStatus }}</span>
+      <span class="nicepool-footer-status" title="Press Esc or click an empty part of a plot to clear the selection" role="status" aria-live="polite">{{ footerStatus }}</span>
       <!-- Lucide "panel-bottom" icon (ISC license), inlined to avoid an icon dependency. -->
       <button v-if="state" type="button" class="nicepool-icon-button" :aria-pressed="tablesHeight > 0" aria-label="Toggle tables panel" title="Toggle tables panel" @click="setTablesCollapsed(tablesHeight > 0)">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" /><path d="M3 15h18" /></svg>

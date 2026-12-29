@@ -55,7 +55,7 @@ export function defaultPlotState(dataset: DatasetStore): PlotState {
     showMean: false,
     showErrorBars: false,
     errorBarType: 'sem',
-    pointSize: 7,
+    pointSize: 5,
     showLegend: false,
     legendPosition: 'bottom',
     showPlotlyToolbar: false,

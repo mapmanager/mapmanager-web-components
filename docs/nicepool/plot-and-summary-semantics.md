@@ -77,15 +77,22 @@ rows retain stable IDs so it can be added without changing the data contract.
 
 ## Shared controls
 
-Absolute value transformation and the extreme-value threshold apply during
-plot preparation without mutating the authoritative table. Point size applies
-to scatter and swarm raw points, and to line markers. Swarm can independently show raw points, its
-mean marker, and one error-bar type: standard deviation (SD) or standard error
-(SE). Plot types that do not render points will omit the point-size control when
-they are introduced.
+Absolute value transformation and the extreme-value threshold apply during plot
+preparation without mutating the authoritative table. Point size applies to
+scatter, swarm, box, and violin raw points, and to line markers. It is disabled
+for histograms, which have no points. Swarm can independently show raw points,
+its mean marker, and one error-bar type: standard deviation (SD) or standard
+error (SE).
 
-Display options change Plotly presentation only. Hiding Axes jointly hides axis
-titles, axis lines, tick marks, and tick values. Grid lines remain independently
-controllable: the X-axis grid produces vertical lines and the Y-axis grid
-produces horizontal lines. These fields do not alter prepared points or plot
-summaries.
+The same Plot options appear in the controls panel and under **Quick
+options**, beside the Preset selector. **Apply to all plots** makes each later
+change apply to every visible plot, in one step with one state change. Only the
+changed option is copied. Quick options can also copy the active plot to the
+clipboard, or save it, as a PNG image.
+
+Plot options change Plotly presentation only, except **Histogram bins**, which
+is listed while a histogram is selected and also sets the bins in its summary.
+Hiding Axes jointly hides axis titles, axis lines, tick marks, and tick values.
+Grid lines remain independently controllable: the X-axis grid produces vertical
+lines and the Y-axis grid produces horizontal lines. The other options do not
+alter prepared points or plot summaries.

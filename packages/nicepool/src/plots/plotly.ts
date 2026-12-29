@@ -319,6 +319,9 @@ export function buildPlotlySpecification(
     gridcolor: dark ? '#374151' : '#e5e7eb',
     zerolinecolor: dark ? '#6b7280' : '#9ca3af',
   }
+  // Makes room for long or tilted labels, so the axis title stays below them.
+  // Without it, Plotly can also leave the title where the previous plot had it.
+  const xAxisStyle = { ...axisStyle, automargin: true }
   const categoricalNumericX = data.type === 'swarm'
     || data.type === 'box'
     || data.type === 'violin'
@@ -346,7 +349,7 @@ export function buildPlotlySpecification(
     uirevision: 'nicepool',
     xaxis: categoricalNumericX
       ? {
-          ...axisStyle,
+          ...xAxisStyle,
           // Category plots use numeric positions starting at zero. A numeric
           // zero line would otherwise look like an unrequested grid line through
           // the first category.
@@ -359,7 +362,7 @@ export function buildPlotlySpecification(
           tickangle: -25,
         }
       : {
-          ...axisStyle,
+          ...xAxisStyle,
           title: { text: data.state.showAxes ? data.axisLabels.x : '' },
           showgrid: data.state.showVerticalGrid,
         },

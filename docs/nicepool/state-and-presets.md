@@ -34,8 +34,9 @@ with absolute values, the extreme-value filter, the swarm mean, the legend,
 the Plotly toolbar, and hover off; callers that build state with
 `createNicePoolState` or preset definitions override only what they need.
 
-Light/dark theme, splitter positions, controls/tables collapsed state, and the
-open/closed Display options panel are workspace presentation settings rather
+Light/dark theme, splitter positions, controls/tables collapsed state, the
+**Apply to all plots** choice, and the open/closed Plot options and Quick
+options panels are workspace presentation settings rather
 than analytical plot state. They do not enter presets or summaries. The default
 theme is dark. The bottom tables panel defaults to collapsed.
 

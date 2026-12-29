@@ -42,7 +42,7 @@ describe('versioned state contracts', () => {
     })
     expect(state.plots).toHaveLength(4)
     state.plots[0].pointSize = 12
-    expect(state.plots[1].pointSize).toBe(7)
+    expect(state.plots[1].pointSize).toBe(5)
   })
 
   it('migrates version-one plot states without aggregate fields to source means', () => {

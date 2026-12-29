@@ -4,6 +4,7 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { NicePoolSelection, NicePoolTheme, RowId } from '../core/types'
 import { buildPlotlySpecification, isSelectionOverlayEvent, rowIdsFromPlotlyEvent, type PointTraceType } from '../plots/plotly'
 import type { PreparedPlotData } from '../plots/types'
+import { dataUrlToBlob } from './plotImage'
 
 const props = defineProps<{ data: PreparedPlotData; selection: NicePoolSelection; theme: NicePoolTheme }>()
 const emit = defineEmits<{ selection: [rowIds: RowId[], primaryRowId: RowId | null, additive: boolean] }>()
@@ -123,6 +124,15 @@ async function render(): Promise<void> {
     boundHost = nextHost
   }
 }
+
+/** Draw the plot as shown into a PNG image, at twice its size on screen. */
+async function toPng(): Promise<Blob> {
+  if (!plotly || !host.value) throw new Error('The plot is not drawn yet')
+  const { clientWidth: width, clientHeight: height } = host.value
+  return dataUrlToBlob(await plotly.toImage(host.value, { format: 'png', width, height, scale: 2 }))
+}
+
+defineExpose({ toPng })
 
 onMounted(() => {
   window.addEventListener('keydown', keyChanged)

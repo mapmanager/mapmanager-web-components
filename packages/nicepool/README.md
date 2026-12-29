@@ -56,10 +56,12 @@ space, and **Copy Table** copies every in-memory row and column, not only the
 visible pagination page.
 
 The widget defaults to a dark theme for both controls and Plotly. Its active
-plot has a collapsible Display options panel for legend visibility/position,
-Plotly toolbar visibility, combined axis chrome, and independent horizontal and
-vertical grid lines. Theme is workspace presentation; display options are part
-of each serializable plot state.
+plot has a collapsible Plot options panel for raw points, point size, the swarm
+mean, error bars, histogram bins, legend visibility/position, Plotly toolbar
+visibility, combined axis chrome, and independent horizontal and vertical grid
+lines. **Quick options**, beside the Preset selector, shows the same options
+and can copy or save the active plot as a PNG image. Theme is workspace
+presentation; plot options are part of each serializable plot state.
 
 ## Development
 
