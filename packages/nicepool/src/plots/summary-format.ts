@@ -30,36 +30,31 @@ function categoryKey(row: RepresentedDataRow): string {
   return row.groupValue ?? String(row.x)
 }
 
-function blockKey(groupValue: string, colorValue: string | null): string {
+function blockKey(groupValue: string | null, colorValue: string | null): string {
   return JSON.stringify([groupValue, colorValue])
 }
 
 /**
- * Column-block order for categorical Raw Data.
+ * Column-block order for Raw Data.
  * Group-only: one block per group. With color: one block per (group, color) that
  * appears on the plot, group order then color order (matches Summary rows).
  */
-function categoricalBlocks(
+function dataBlocks(
   rows: readonly RepresentedDataRow[],
+  isCategorical: boolean,
   includeColor: boolean,
-): readonly { groupValue: string; colorValue: string | null }[] {
-  const groups: string[] = []
-  const seenGroups = new Set<string>()
-  for (const row of rows) {
-    const group = categoryKey(row)
-    if (!seenGroups.has(group)) {
-      seenGroups.add(group)
-      groups.push(group)
-    }
-  }
+): readonly { groupValue: string | null; colorValue: string | null }[] {
+  const groups = [...new Set(rows.map((row) => isCategorical ? categoryKey(row) : row.groupValue))]
+  // Categorical rows already come in axis order.
+  if (!isCategorical) groups.sort((left, right) => (left ?? '').localeCompare(right ?? ''))
   if (!includeColor) {
     return groups.map((groupValue) => ({ groupValue, colorValue: null }))
   }
 
   const colors = [...new Set(rows.map((row) => row.colorValue).filter((value): value is string => value !== null))]
     .sort((left, right) => left.localeCompare(right))
-  const present = new Set(rows.map((row) => blockKey(categoryKey(row), row.colorValue)))
-  const blocks: { groupValue: string; colorValue: string | null }[] = []
+  const present = new Set(rows.map((row) => blockKey(isCategorical ? categoryKey(row) : row.groupValue, row.colorValue)))
+  const blocks: { groupValue: string | null; colorValue: string | null }[] = []
   for (const groupValue of groups) {
     for (const colorValue of colors) {
       if (present.has(blockKey(groupValue, colorValue))) {
@@ -113,8 +108,8 @@ export function representedDataTableToTsv(table: RepresentedDataTable): string {
 /**
  * Build the Raw Data table for the summary panel and TSV copy.
  *
- * Swarm/box/violin use one column block per visual x-axis cluster (group, or
- * group×color when Color by is set). Other plot types keep long-form rows.
+ * One column block per group, or group×color when Color by is set. A line also
+ * lists X, and a histogram lists its values once. Scatter keeps long-form rows.
  */
 export function formatRepresentedDataTable(
   summary: PlotSummary,
@@ -127,7 +122,7 @@ export function formatRepresentedDataTable(
   const colorLabel = options.colorLabel ?? colorColumn ?? 'color'
   const includeColor = colorColumn !== null
 
-  if (!CATEGORICAL_PLOT_TYPES.has(summary.plotType)) {
+  if (summary.plotType === 'scatter') {
     const headers = [
       'row_id',
       options.xLabel ?? 'x',
@@ -145,21 +140,27 @@ export function formatRepresentedDataTable(
     return { headers, rows }
   }
 
-  const blocks = categoricalBlocks(summary.representedRows, includeColor)
+  const isCategorical = CATEGORICAL_PLOT_TYPES.has(summary.plotType)
+  const includeGroup = isCategorical || groupColumn !== null
+  const xLabel = options.xLabel ?? 'x'
+  // The X and Y of a histogram row are the same value, which its X axis describes.
+  const valueLabels = isCategorical ? [yLabel] : summary.plotType === 'line' ? [xLabel, yLabel] : [xLabel]
+  const values = ({ x, y }: RepresentedDataRow): unknown[] => summary.plotType === 'line' ? [x, y] : [y]
+  const blockHeaders = ['row_id', ...(includeGroup ? [groupLabel] : []), ...(includeColor ? [colorLabel] : []), ...valueLabels]
+
+  const blocks = dataBlocks(summary.representedRows, isCategorical, includeColor)
   const byBlock = new Map<string, RepresentedDataRow[]>()
   for (const block of blocks) byBlock.set(blockKey(block.groupValue, block.colorValue), [])
   for (const represented of summary.representedRows) {
-    const key = blockKey(categoryKey(represented), includeColor ? represented.colorValue : null)
+    const key = blockKey(isCategorical ? categoryKey(represented) : represented.groupValue, includeColor ? represented.colorValue : null)
     byBlock.get(key)?.push(represented)
   }
 
-  // One block per cluster: row_id, group [, color], y. Empty spacer column before blocks after the first.
+  // One block per cluster: row_id [, group] [, color], values. Empty spacer column before blocks after the first.
   const headers: string[] = []
   for (let blockIndex = 0; blockIndex < blocks.length; blockIndex += 1) {
     if (blockIndex > 0) headers.push('')
-    headers.push('row_id', groupLabel)
-    if (includeColor) headers.push(colorLabel)
-    headers.push(yLabel)
+    headers.push(...blockHeaders)
   }
 
   const maxLength = blocks.reduce((longest, block) => Math.max(longest, byBlock.get(blockKey(block.groupValue, block.colorValue))!.length), 0)
@@ -171,14 +172,13 @@ export function formatRepresentedDataTable(
       const block = blocks[blockIndex]!
       const point = byBlock.get(blockKey(block.groupValue, block.colorValue))![index]
       if (!point) {
-        cells.push('', '')
-        if (includeColor) cells.push('')
-        cells.push('')
+        cells.push(...blockHeaders.map(() => ''))
         continue
       }
-      cells.push(displayRepresentedRowId(point.rowId), block.groupValue)
+      cells.push(displayRepresentedRowId(point.rowId))
+      if (includeGroup) cells.push(block.groupValue ?? '')
       if (includeColor) cells.push(block.colorValue ?? '')
-      cells.push(point.y)
+      cells.push(...values(point))
     }
     rows.push(cells)
   }

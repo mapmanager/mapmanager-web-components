@@ -128,6 +128,39 @@ test('Histogram bins sets the bins of both histograms, and is hidden for other p
   }
 })
 
+test('a box plot changed to a histogram keeps showing the same column', async ({ page }) => {
+  const pool = await openPool(page, 'Box')
+  const plotType = pool.locator('.nicepool-controls > label').filter({ hasText: /^Plot type/ }).locator('select')
+  await plotType.selectOption('histogram')
+  expect((await plots(pool))[0]).toMatchObject({ plotType: 'histogram', xColumn: 'y' })
+  await expect(pool.locator('.nicepool-plot .xtitle')).toHaveText('y')
+  await plotType.selectOption('cumulativeHistogram')
+  expect((await plots(pool))[0]).toMatchObject({ plotType: 'cumulativeHistogram', xColumn: 'y' })
+})
+
+test('the toolbar starts with Layout and Edit plot on one line, then Plot options', async ({ page }) => {
+  const pool = await openPool(page, 'Box')
+  const [layout, edit, options, type] = await Promise.all([
+    pool.locator('.nicepool-control-row-with-menu select').nth(0), pool.locator('.nicepool-control-row-with-menu select').nth(1),
+    pool.locator('.nicepool-display-options'), pool.locator('.nicepool-controls > label').filter({ hasText: /^Plot type/ }),
+  ].map((locator) => locator.boundingBox()))
+  expect(layout!.y).toBe(edit!.y)
+  expect(options!.y).toBeGreaterThan(layout!.y)
+  expect(type!.y).toBeGreaterThan(options!.y)
+  const row = pool.locator('.nicepool-control-row-with-menu')
+  expect((await row.boundingBox())!.height).toBeLessThan(32)
+  expect(await row.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
+})
+
+test('the line summary lists its raw data in one block per group', async ({ page }) => {
+  const pool = await openPool(page, 'Line')
+  await pool.evaluate((element) => (element as Pool & { setTablesCollapsed(collapsed: boolean): void }).setTablesCollapsed(false))
+  await pool.getByRole('tab', { name: 'Plot 1 summary' }).click()
+  const block = ['row_id', 'Compartment', 'x', 'y']
+  const headers = pool.getByRole('table', { name: 'Raw Data', exact: true }).locator('th')
+  await expect(headers).toHaveText([...block, '', ...block, '', ...block])
+})
+
 test('a number that is not allowed returns to the value in use', async ({ page }) => {
   const pool = await openPool(page, 'Histogram')
   await quickButton(pool).click()

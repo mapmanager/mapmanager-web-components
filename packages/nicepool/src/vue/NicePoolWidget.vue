@@ -190,7 +190,11 @@ const summaryColorLabel = computed(() => columnLabel(summaryColorColumn.value))
 const summaryXLabel = computed(() => {
   return activePrepared.value?.data.axisLabels.x ?? 'X'
 })
-const summaryYLabel = computed(() => activePrepared.value?.data.axisLabels.y ?? 'Y')
+// A line's axis describes its means, but its raw data are the values behind them.
+const summaryYLabel = computed(() => {
+  const data = activePrepared.value?.data
+  return data?.type === 'line' ? columnLabel(data.state.yColumn)! : data?.axisLabels.y ?? 'Y'
+})
 const representedDataOptions = computed(() => ({
   xLabel: summaryXLabel.value,
   yLabel: summaryYLabel.value,
@@ -229,7 +233,10 @@ const availableCategoricalColumns = computed(() => {
   return aggregateCategoricalColumns.value
 })
 const filterColumns = computed(() => { revision.value; return preparedPlots.value.length ? engine.dataset.preFilterColumns() : [] })
-const isHistogram = computed(() => plotState.value?.plotType === 'histogram' || plotState.value?.plotType === 'cumulativeHistogram')
+function isHistogramType(plotType: PlotState['plotType'] | undefined): boolean {
+  return plotType === 'histogram' || plotType === 'cumulativeHistogram'
+}
+const isHistogram = computed(() => isHistogramType(plotState.value?.plotType))
 const isDistribution = computed(() => plotState.value?.plotType === 'swarm' || plotState.value?.plotType === 'box' || plotState.value?.plotType === 'violin')
 const isLine = computed(() => plotState.value?.plotType === 'line')
 const showsQuartiles = computed(() => activeSummary.value?.plotType === 'box' || activeSummary.value?.plotType === 'violin')
@@ -369,7 +376,9 @@ function changePlotType(plotType: PlotState['plotType']): void {
     : numericX
       ? null
       : plotState.value?.groupColumn
-  const xColumn = numericX && plotState.value && !numericColumns.value.some(({ name }) => name === plotState.value?.xColumn)
+  // Swarm, box and violin show Y values, so a histogram of the same values needs that column.
+  const showsY = isHistogramType(plotType) && isDistribution.value
+  const xColumn = showsY ? plotState.value?.yColumn : numericX && plotState.value && !numericColumns.value.some(({ name }) => name === plotState.value?.xColumn)
     ? numericColumns.value[0]?.name ?? plotState.value.xColumn
     : plotState.value?.xColumn
   const supportsAggregate = ['scatter', 'swarm', 'box', 'violin'].includes(plotType)
@@ -641,6 +650,10 @@ onBeforeUnmount(() => {
           </div>
         </details>
       </div>
+      <details class="nicepool-display-options">
+        <summary><span aria-hidden="true">☰</span> Plot options</summary>
+        <PlotOptions v-model:apply-to-all="applyToAll" :plot-state="plotState" @change="updatePlotOptions" />
+      </details>
       <fieldset v-if="filterColumns.length"><legend>Filters</legend>
         <label v-for="column in filterColumns" :key="column">{{ columnLabel(column) }}<select :value="String(plotState.preFilters[column] ?? '')" @change="updateFilter(column, ($event.target as HTMLSelectElement).value)">
           <option value="">All</option><option v-for="value in engine.dataset.uniqueValues(column)" :key="String(value)" :value="String(value)">{{ value }}</option>
@@ -667,10 +680,6 @@ onBeforeUnmount(() => {
       </div>
       <label><span>Absolute values</span><input type="checkbox" :checked="plotState.useAbsoluteValue" @change="updatePlotState({ useAbsoluteValue: ($event.target as HTMLInputElement).checked })" /></label>
       <label>Keep within ±<span class="nicepool-inline-option"><input type="checkbox" aria-label="Exclude extreme values" :checked="plotState.removeValuesThreshold !== null" @change="updatePlotState({ removeValuesThreshold: ($event.target as HTMLInputElement).checked ? 10 : null })" /><input type="number" min="0" step="0.5" aria-label="Extreme-value threshold" :disabled="plotState.removeValuesThreshold === null" :value="plotState.removeValuesThreshold ?? 10" @change="updatePlotState({ removeValuesThreshold: Number(($event.target as HTMLInputElement).value) })" /></span></label>
-      <details class="nicepool-display-options">
-        <summary><span aria-hidden="true">☰</span> Plot options</summary>
-        <PlotOptions v-model:apply-to-all="applyToAll" :plot-state="plotState" @change="updatePlotOptions" />
-      </details>
       <fieldset v-if="presetEditingVisible"><legend>Saved workspace</legend>
         <label>Name<input v-model="presetName" type="text" placeholder="Preset name" /></label>
         <div class="nicepool-control-row"><button type="button" @click="savePreset">Save</button><button type="button" :disabled="!selectedPresetName" @click="deletePreset">Delete</button></div>

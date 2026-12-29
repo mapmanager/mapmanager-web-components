@@ -277,8 +277,18 @@ export function prepareLine(dataset: DatasetStore, state: PlotState): PreparedLi
   })
 }
 
+/** Every value of the column that sets the colors, in color order and whatever the filters are. */
+export function colorNames(dataset: DatasetStore, { colorColumn, groupColumn }: PlotState): readonly string[] {
+  const column = colorColumn ?? groupColumn
+  return Object.freeze(column === null ? [] : dataset.uniqueValues(column).map(categoryKey))
+}
+
 /** Dispatch Slice 1 plot preparation without importing Plotly or Vue. */
 export function preparePlotData(dataset: DatasetStore, state: PlotState): PreparedPlotData {
+  return Object.freeze({ ...prepareByType(dataset, state), colorNames: colorNames(dataset, state) })
+}
+
+function prepareByType(dataset: DatasetStore, state: PlotState): PreparedPlotData {
   if (state.plotType === 'swarm') return prepareSwarm(dataset, state)
   if (state.plotType === 'box' || state.plotType === 'violin') return prepareDistribution(dataset, state)
   if (state.plotType === 'histogram' || state.plotType === 'cumulativeHistogram') return prepareHistogram(dataset, state)

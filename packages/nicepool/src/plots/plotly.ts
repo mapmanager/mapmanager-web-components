@@ -23,17 +23,34 @@ export type PointTraceType = 'scatter' | 'scattergl'
 /** Marker fill for selected points (user and programmatic selection). */
 const SELECTION_MARKER_COLOR = '#eab308'
 
+/** Plotly's default colors, set explicitly so that a group has one color in every plot type. */
+const SERIES_COLORS = [
+  '#1f77b4', '#ff7f0e', '#2ca02c', '#d62728', '#9467bd', '#8c564b', '#e377c2', '#7f7f7f', '#bcbd22', '#17becf',
+]
+
+/** Value that sets the color of a point, bin or line. */
+function colorName({ colorValue, groupValue }: { colorValue: string | null; groupValue: string | null }): string {
+  return colorValue ?? groupValue ?? 'data'
+}
+
+/** Color of a series, from the place of its name among all names. */
+function seriesColor(names: readonly string[], name: string): string {
+  return SERIES_COLORS[Math.max(0, names.indexOf(name)) % SERIES_COLORS.length]!
+}
+
+/** Points of each color, in color order. */
 function groupedPoints<T extends PreparedPoint>(
   points: readonly T[],
+  names: readonly string[],
 ): readonly [string, readonly T[]][] {
   const groups = new Map<string, T[]>()
   for (const point of points) {
-    const label = point.colorValue ?? point.groupValue ?? 'data'
+    const label = colorName(point)
     const group = groups.get(label) ?? []
     group.push(point)
     groups.set(label, group)
   }
-  return [...groups.entries()]
+  return [...groups.entries()].sort(([left], [right]) => names.indexOf(left) - names.indexOf(right))
 }
 
 function selectedPointIndices(points: readonly PreparedPoint[], selection: NicePoolSelection): number[] {
@@ -43,6 +60,7 @@ function selectedPointIndices(points: readonly PreparedPoint[], selection: NiceP
 
 function pointTrace(
   name: string,
+  color: string,
   points: readonly PreparedPoint[],
   selection: NicePoolSelection,
   pointSize: number,
@@ -57,7 +75,7 @@ function pointTrace(
     y: points.map(({ y }) => y),
     customdata: points.map(({ rowId }) => [rowId]),
     selectedpoints: selectedPointIndices(points, selection),
-    marker: { size: pointSize },
+    marker: { size: pointSize, color },
     selected: { marker: { size: pointSize + 4, color: SELECTION_MARKER_COLOR } },
     unselected: { marker: { opacity: selection.selectedRowIds.length ? 0.28 : 0.9 } },
     ...(showHover
@@ -139,12 +157,14 @@ function swarmOverlays(data: PreparedSwarmData, pointTraceType: PointTraceType):
  */
 function distributionTraces(
   data: PreparedDistributionData,
+  names: readonly string[],
   selection: NicePoolSelection,
 ): Plotly.Data[] {
-  const grouped = groupedPoints<PreparedSwarmPoint>(data.points)
+  const grouped = groupedPoints<PreparedSwarmPoint>(data.points, names)
   const shapes = grouped.map(([name, points]) => ({
     type: data.type,
     name,
+    line: { color: seriesColor(names, name) },
     // Category center (no jitter) so the distribution shape stays on the tick.
     x: points.map((point) => point.centerX),
     y: points.map((point) => point.y),
@@ -164,6 +184,7 @@ function distributionTraces(
     ? grouped.map(([name, points]) => ({
         ...pointTrace(
           name,
+          seriesColor(names, name),
           points,
           selection,
           data.state.pointSize,
@@ -187,20 +208,22 @@ function distributionTraces(
   return traces
 }
 
-function histogramTraces(data: PreparedHistogramData): Plotly.Data[] {
-  const grouped = new Map<string, { name: string; bins: typeof data.bins }>()
+function histogramTraces(data: PreparedHistogramData, names: readonly string[]): Plotly.Data[] {
+  const grouped = new Map<string, { name: string; colorIndex: number; color: string; bins: typeof data.bins }>()
   for (const bin of data.bins) {
     const key = JSON.stringify([bin.groupValue, bin.colorValue])
     const name = [bin.groupValue, bin.colorValue].filter((value) => value !== null).join(' / ') || 'data'
-    const entry = grouped.get(key) ?? { name, bins: [] }
-    grouped.set(key, { name, bins: [...entry.bins, bin] })
+    const bins = [...(grouped.get(key)?.bins ?? []), bin]
+    grouped.set(key, { name, colorIndex: names.indexOf(colorName(bin)), color: seriesColor(names, colorName(bin)), bins })
   }
-  return [...grouped.values()].map(({ name, bins }) => data.type === 'histogram'
+  const series = [...grouped.values()].sort((left, right) => left.colorIndex - right.colorIndex)
+  return series.map(({ name, color, bins }) => data.type === 'histogram'
     ? ({
         type: 'bar', name,
         x: bins.map(({ center }) => center),
         y: bins.map(({ count }) => count),
         width: bins.map(({ lower, upper }) => upper - lower),
+        marker: { color },
         opacity: grouped.size > 1 ? 0.65 : 0.9,
         hovertemplate: 'bin=%{x}<br>count=%{y}<extra>%{fullData.name}</extra>',
       } as Plotly.Data)
@@ -208,28 +231,23 @@ function histogramTraces(data: PreparedHistogramData): Plotly.Data[] {
         type: 'scatter', mode: 'lines', name,
         x: [bins[0]!.lower, ...bins.map(({ upper }) => upper)],
         y: [0, ...bins.map(({ cumulativeProportion }) => cumulativeProportion)],
-        line: { shape: 'hv' },
+        line: { shape: 'hv', color },
         hovertemplate: 'x=%{x}<br>cumulative=%{y:.3f}<extra>%{fullData.name}</extra>',
       } as Plotly.Data))
 }
 
-/** Plotly's default colors, set explicitly so that lines sharing a color value match. */
-const LINE_COLORS = [
-  '#1f77b4', '#ff7f0e', '#2ca02c', '#d62728', '#9467bd', '#8c564b', '#e377c2', '#7f7f7f', '#bcbd22', '#17becf',
-]
-
 function lineTraces(
   data: PreparedLineData,
+  names: readonly string[],
   selection: NicePoolSelection,
   pointTraceType: PointTraceType,
 ): Plotly.Data[] {
   const { state, lines } = data
   // One legend entry per color value. It shows or hides every line of that color.
-  const names = [...new Set(lines.map(({ colorValue, groupValue }) => colorValue ?? groupValue ?? 'data'))]
   const named = new Set<string>()
   const traces = lines.map(({ colorValue, groupValue, points }) => {
-    const name = colorValue ?? groupValue ?? 'data'
-    const color = LINE_COLORS[names.indexOf(name) % LINE_COLORS.length]!
+    const name = colorName({ colorValue, groupValue })
+    const color = seriesColor(names, name)
     const showlegend = !named.has(name)
     named.add(name)
     const label = colorValue !== null && groupValue !== null ? `${colorValue} / ${groupValue}` : name
@@ -282,21 +300,22 @@ export function buildPlotlySpecification(
   theme: NicePoolTheme,
   pointTraceType: PointTraceType,
 ): PlotlySpecification {
+  const names = data.colorNames ?? [...new Set(data.points.map(colorName))].sort((left, right) => left.localeCompare(right))
   let traces: Plotly.Data[]
   if (data.type === 'box' || data.type === 'violin') {
-    traces = distributionTraces(data, selection)
+    traces = distributionTraces(data, names, selection)
   } else if (data.type === 'histogram' || data.type === 'cumulativeHistogram') {
-    traces = histogramTraces(data)
+    traces = histogramTraces(data, names)
   } else if (data.type === 'line') {
-    traces = lineTraces(data, selection, pointTraceType)
+    traces = lineTraces(data, names, selection, pointTraceType)
   } else {
     // Plotly renders WebGL canvases above SVG traces regardless of trace-array
     // order. Keep raw, summary, and selection point layers in the same renderer
     // family so their declared order is honored without giving up WebGL for
     // large datasets. SVG remains the existing fallback when WebGL is absent.
     traces = data.state.showRaw
-      ? groupedPoints(data.points).map(([name, points]) => pointTrace(
-          name, points, selection, data.state.pointSize, data.state.showHover,
+      ? groupedPoints(data.points, names).map(([name, points]) => pointTrace(
+          name, seriesColor(names, name), points, selection, data.state.pointSize, data.state.showHover,
           pointTraceType,
         ))
       : []

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { DatasetStore, defaultPlotState } from '../src/core'
-import { prepareScatter, prepareSwarm } from '../src/plots/prepare'
+import { preparePlotData, prepareScatter, prepareSwarm } from '../src/plots/prepare'
 import {
   displayRepresentedRowId,
   formatPlotSummaryToTsv,
@@ -142,6 +142,38 @@ describe('plot summary export', () => {
 
     expect(table.headers).toEqual(['row_id', 'Time', 'Response', 'Condition'])
     expect(table.rows.map((row) => row[0])).toEqual(['a', 'b', 'c', 'e'])
+  })
+
+  it('gives lines one block per group, with X beside each value', () => {
+    const dataset = new DatasetStore(edgeDataset)
+    const state = { ...defaultPlotState(dataset), plotType: 'line' as const, xColumn: 'x', yColumn: 'y', colorColumn: 'condition' }
+    const summary = summarizePlot(preparePlotData(dataset, state))
+    const labels = { xLabel: 'Radius', yLabel: 'Crossings', colorLabel: 'Condition' }
+    const table = formatRepresentedDataTable(summary, labels)
+    const block = ['row_id', 'Condition', 'Radius', 'Crossings']
+    expect(table.headers).toEqual([...block, '', ...block])
+    expect(table.rows.map((row) => [row[1], row[6]])[0]).toEqual(['control', 'treated'])
+    const cells = table.rows.flatMap((row) => [row.slice(0, 4), row.slice(5)]).filter(([id]) => id !== '')
+    expect(cells).toHaveLength(summary.representedRows.length)
+    for (const { rowId, x, y, colorValue } of summary.representedRows) expect(cells).toContainEqual([rowId, colorValue, x, y])
+
+    // Without color or group, there is a single block.
+    const single = summarizePlot(preparePlotData(dataset, { ...state, colorColumn: null }))
+    expect(formatRepresentedDataTable(single, labels).headers).toEqual(['row_id', 'Radius', 'Crossings'])
+    // Group and color together give one block per combination.
+    const both = formatRepresentedDataTable(summarizePlot(preparePlotData(dataset, { ...state, groupColumn: 'cohort' })), labels)
+    expect(both.headers.slice(0, 6)).toEqual(['row_id', 'cohort', 'Condition', 'Radius', 'Crossings', ''])
+    expect(formatSelectedRepresentedDataTable(summary, [summary.representedRows[0]!.rowId], labels)!.rows).toHaveLength(1)
+  })
+
+  it('gives both histograms one block per group, listing each value once under its own name', () => {
+    const dataset = new DatasetStore(edgeDataset)
+    for (const plotType of ['histogram', 'cumulativeHistogram'] as const) {
+      const state = { ...defaultPlotState(dataset), plotType, xColumn: 'y', groupColumn: 'condition' }
+      const table = formatRepresentedDataTable(summarizePlot(preparePlotData(dataset, state)), { xLabel: 'Response', yLabel: 'Count' })
+      expect(table.headers).toEqual(['row_id', 'condition', 'Response', '', 'row_id', 'condition', 'Response'])
+      expect(table.rows[0]).toEqual(['a', 'control', 1, '', 'c', 'treated', 5])
+    }
   })
 
   it('builds selection Raw Data from selected represented rows only', () => {

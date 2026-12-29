@@ -24,6 +24,13 @@ rendering and summary generation. Every group uses the same edges. Histogram
 summaries retain the contributing source rows and include a separate bin table
 with counts and cumulative proportions.
 
+Each value of **Color by**, or of **Group** without it, has one color in every
+plot type. The color follows the place of the value among all values of the
+column, so filters do not change it. After ten values the colors repeat.
+
+The Raw Data of a summary holds one block of columns per group, side by side.
+Line blocks also list X. Scatter keeps one row per point.
+
 ## Scatter vocabulary
 
 - **X column** supplies the horizontal coordinate and may be numeric or categorical.
@@ -69,6 +76,7 @@ distribution and add Q1, Q3, and IQR to the shared descriptive summary.
 - **X column** supplies the numeric observations.
 - **Group** and **Color by** optionally subdivide those observations.
 - **Histogram bins** is an integer from 1 through 200 and defaults to 50.
+- Changing a swarm, box or violin plot to a histogram keeps the column it showed.
 
 Histogram and cumulative histogram use common prepared bins. Cumulative
 proportions are normalized independently within each group/color combination.

@@ -9,7 +9,7 @@ import {
   visiblePlotCount,
 } from './state'
 import type { DatasetInput, NicePoolPreset, NicePoolSelection, NicePoolState, PlotLayout, PlotState, RowId } from './types'
-import { preparePlotData } from '../plots/prepare'
+import { colorNames, preparePlotData } from '../plots/prepare'
 import { summarizePlot } from '../plots/summary'
 import type { PreparedPlot } from '../plots/types'
 
@@ -122,7 +122,8 @@ export class NicePoolEngine {
     if (state.dataLevel === 'aggregate') {
       const aggregate = aggregateForPlot(dataset, state)
       const effectiveState: PlotState = { ...state, yColumn: aggregate.valueColumn, preFilters: {} }
-      const data = preparePlotData(aggregate.dataset, effectiveState)
+      // The aggregate holds filtered rows only, so its colors come from the full dataset.
+      const data = Object.freeze({ ...preparePlotData(aggregate.dataset, effectiveState), colorNames: colorNames(dataset, state) })
       return { data, summary: summarizePlot(data), aggregate }
     }
     const data = preparePlotData(dataset, state)

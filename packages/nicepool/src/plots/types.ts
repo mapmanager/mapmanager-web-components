@@ -94,7 +94,10 @@ export interface PreparedLineData {
   lines: readonly PreparedLine[]
 }
 
-export type PreparedPlotData = PreparedLineData | PreparedScatterData | PreparedSwarmData | PreparedDistributionData | PreparedHistogramData
+export type PreparedPlotData = (PreparedLineData | PreparedScatterData | PreparedSwarmData | PreparedDistributionData | PreparedHistogramData) & {
+  /** Every value that sets a color, in color order. Includes values the filters hide, so colors stay the same. */
+  colorNames?: readonly string[]
+}
 
 export interface SummaryRow {
   groupValue: string | null
