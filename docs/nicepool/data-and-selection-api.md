@@ -64,14 +64,21 @@ interface NicePoolSelection {
 }
 ```
 
-Host calls do not emit user-selection events. Plot interactions emit
-`selection-change` from the Vue component and `nicepool-selection-change` from
+Host calls do not emit user-selection events. Plot clicks, area
+selections, and row clicks in the Data tab emit `selection-change` from the Vue component and `nicepool-selection-change` from
 the Custom Element. Ordinary filtering preserves hidden selections; `setData`
 clears all selection, while `replaceData` prunes it.
 
 An area selection replaces the shared selected-row set. A point click replaces
 it with exactly one primary row. Clearing selection publishes an empty set to
-every Plotly view. Each change also advances Plotly's `selectionrevision`, so
+every Plotly view.
+
+A click on a Data tab row acts like a click on that row's point, and Shift+click
+adds the row. The Data tab lists every source row, so a row that a plot filters
+out can still be selected, but has no point to highlight there. Whatever its
+origin, a new selection turns the Data tab to the page of the primary row.
+
+Each selection change also advances Plotly's `selectionrevision`, so
 Plotly cannot retain stale multi-selected points as internal interaction state.
 Selection events emitted by `Plotly.react` during programmatic synchronization
 are ignored; only genuine Plotly user events update the authoritative model.

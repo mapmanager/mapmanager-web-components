@@ -521,3 +521,69 @@ test('draws one line per color from the plot type list, and tabulates its means'
   await plotType.selectOption('scatter')
   await expect(pool.getByRole('tab', { name: 'Aggregate' })).toBeDisabled()
 })
+
+test('Data tab rows and plotted points share one selection', async ({ page }) => {
+  await page.goto('/element-demo.html')
+  const pool = page.locator('nice-pool')
+  await expect(pool.locator('.nicepool-plot .plot-container')).toBeVisible()
+  await pool.evaluate((element) => {
+    const nicePool = element as HTMLElement & {
+      setData(input: unknown): void
+      getState(): { plots: Record<string, unknown>[] }
+      setState(state: unknown): void
+    }
+    nicePool.setData({
+      rowIdColumn: 'id',
+      preFilterColumns: ['part'],
+      // Numeric IDs, because selections always hold strings.
+      rows: Array.from({ length: 250 }, (_, id) => ({ id, x: id, y: id % 7, part: id % 2 ? 'odd' : 'even' })),
+    })
+    const state = nicePool.getState()
+    state.plots[0] = { ...state.plots[0], plotType: 'scatter', xColumn: 'x', yColumn: 'y', preFilters: { part: 'even' } }
+    nicePool.setState(state)
+    const events: unknown[] = []
+    Object.assign(window, { selectionEvents: events })
+    element.addEventListener('nicepool-selection-change', (event) => events.push((event as CustomEvent).detail))
+  })
+  const events = () => page.evaluate(() => (window as unknown as { selectionEvents: unknown[] }).selectionEvents)
+  const table = pool.getByRole('table', { name: 'Data', exact: true })
+  const selected = table.locator('tr.nicepool-row-selected')
+  const tablesToggle = pool.getByRole('button', { name: 'Toggle tables panel' })
+  await tablesToggle.click()
+
+  await table.locator('tbody tr').nth(2).click()
+  await table.locator('tbody tr').nth(3).click({ modifiers: ['Shift'] })
+  await expect(selected).toHaveCount(2)
+  // Row 3 is filtered out of the plot, and is still selected and reported.
+  expect(await events()).toEqual([
+    { primaryRowId: '2', selectedRowIds: ['2'] },
+    { primaryRowId: '3', selectedRowIds: ['2', '3'] },
+  ])
+
+  // A plot click while the panel is closed shows its row once the panel opens.
+  await tablesToggle.click()
+  await pool.evaluate((element) => {
+    const plot = element.shadowRoot!.querySelector('.js-plotly-plot') as HTMLElement & { emit(name: string, event: unknown): void }
+    plot.emit('plotly_click', { points: [{ customdata: '180' }] })
+  })
+  await expect.poll(async () => (await events()).length).toBe(3)
+  expect((await events())[2]).toEqual({ primaryRowId: '180', selectedRowIds: ['180'] })
+  await tablesToggle.click()
+  await expect(pool.getByText('Rows 101–200 of 250')).toBeVisible()
+  await expect(selected).toHaveCount(1)
+  await expect(selected).toBeInViewport({ ratio: 1 })
+
+  // A host selection turns the page too, but is not reported back to the host.
+  await pool.evaluate((element) => {
+    (element as HTMLElement & { setSelection(value: unknown): void }).setSelection({ primaryRowId: '249', selectedRowIds: ['249'] })
+  })
+  await expect(pool.getByText('Rows 201–250 of 250')).toBeVisible()
+  await expect(selected).toBeInViewport({ ratio: 1 })
+  expect(await events()).toHaveLength(3)
+
+  await page.keyboard.press('Escape')
+  await expect(selected).toHaveCount(0)
+  await pool.getByRole('tab', { name: 'Columns' }).click()
+  await pool.getByRole('table', { name: 'Columns', exact: true }).locator('tbody tr').first().click()
+  expect(await events()).toHaveLength(4)
+})

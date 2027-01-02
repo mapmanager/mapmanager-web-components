@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Rows in the **Data** tab can be selected. A click selects the row in every plot
+  and emits the same selection event as a click on a point. Shift+click adds a
+  row. Selecting a point highlights its row and turns to its page.
 - Added a **Line** plot type (`plotType: 'line'`). It averages Y at each numeric X
   and draws one line per **Color by** and **Group** value, with optional SE or SD
   bars. Its Aggregate tab lists the plotted means. Existing plot types and settings

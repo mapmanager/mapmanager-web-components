@@ -728,7 +728,7 @@ onBeforeUnmount(() => {
             <button type="button" role="tab" :aria-selected="visibleTableTab === 'selection'" :class="{ 'nicepool-table-tab-active': visibleTableTab === 'selection' }" @click="activeTableTab = 'selection'">Selection</button>
             <button type="button" role="tab" :aria-selected="visibleTableTab === 'summary'" :class="{ 'nicepool-table-tab-active': visibleTableTab === 'summary' }" @click="activeTableTab = 'summary'">Plot {{ state!.activePlotIndex + 1 }} summary</button>
           </div>
-          <NicePoolTable v-if="visibleTableTab === 'data'" role="tabpanel" label="Data" :rows="engine.dataset.rows" :columns="rawTableColumns" :row-id-column="engine.dataset.rowIdColumn" @copied="showCopyStatus" @error="handleActionError" />
+          <NicePoolTable v-if="visibleTableTab === 'data'" role="tabpanel" label="Data" :rows="engine.dataset.rows" :columns="rawTableColumns" :row-id-column="engine.dataset.rowIdColumn" :selection="selection" @selection="selectRows" @copied="showCopyStatus" @error="handleActionError" />
           <NicePoolTable v-else-if="visibleTableTab === 'columns'" class="nicepool-columns-table" role="tabpanel" label="Columns" :rows="schemaTable.rows" :columns="schemaTable.columns" row-id-column="name" @copied="showCopyStatus" @error="handleActionError" />
           <NicePoolTable v-else-if="visibleTableTab === 'aggregate' && aggregateTable" role="tabpanel" :label="`Plot ${state!.activePlotIndex + 1} aggregate`" :rows="aggregateTable.rows" :columns="aggregateTable.columns" :row-id-column="aggregateTable.rowIdColumn" @copied="showCopyStatus" @error="handleActionError" />
           <div v-else-if="visibleTableTab === 'selection'" class="nicepool-table-view" role="tabpanel">
